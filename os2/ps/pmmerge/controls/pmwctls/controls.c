@@ -9,8 +9,8 @@
 /* Finds the MLE line holding a cursor offset, from the lines WinDrawText lays out. */
 typedef struct MleCaret
 {
-    LONG cursor, x, baseline, offset;
-    const char *base, *line;
+    LONG cursor, x, baseline, start;
+    const char *base; /* the layout's own copy, valid only during the layout */
     BOOL found;
 } MleCaret;
 
@@ -26,8 +26,7 @@ static void mle_caret_line(void *context, LONG x, LONG baseline, const char *tex
     caret->found = TRUE;
     caret->x = x;
     caret->baseline = baseline;
-    caret->line = text;
-    caret->offset = caret->cursor - start;
+    caret->start = start;
 }
 
 enum
@@ -432,9 +431,10 @@ static void paint(Window *window)
             {
                 LxHostFont *font = lx_pm_font(space);
                 LONG x = caret.x;
-                for (LONG i = 0; i < caret.offset; i++)
-                    if (caret.line[i] != '\r')
-                        x += lx_host_font_advance(font, lx_pm_codepoint((uint8)caret.line[i]));
+                /* Measure from the control's text: the layout's copy is gone. */
+                for (LONG i = caret.start; i < caret.cursor && text[i]; i++)
+                    if (text[i] != '\r')
+                        x += lx_host_font_advance(font, lx_pm_codepoint((uint8)text[i]));
                 RECTL bar = {x, caret.baseline - metrics.descent, x + 1,
                              caret.baseline + metrics.ascent};
                 WinFillRect(space, &bar, CLR_BLACK);
