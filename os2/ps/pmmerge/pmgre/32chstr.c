@@ -159,7 +159,8 @@ static LONG draw_text(HPS handle, LONG count, PCH text, PRECTL rect, LONG foregr
                 end = last_space;
                 width = space_width;
             }
-            lengths[lines] = end - start;
+            /* A CR before the LF ends the line too; it is not drawn. */
+            lengths[lines] = end - start - (end > start && copy[end - 1] == '\r');
             widths[lines++] = width;
             start = end == i && copy[i] != '\n' ? end : end + 1;
             starts[lines] = start;
@@ -170,7 +171,7 @@ static LONG draw_text(HPS handle, LONG count, PCH text, PRECTL rect, LONG foregr
         else if (copy[i] != '\r')
             width += advance;
     }
-    lengths[lines] = used - start;
+    lengths[lines] = used - start - (used > start && copy[used - 1] == '\r');
     widths[lines++] = width;
     LONG height =
         metrics.ascent + metrics.descent + ((flags & DT_EXTERNALLEADING) ? metrics.leading : 0);

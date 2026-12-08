@@ -248,8 +248,12 @@ MRESULT mleMessage(Window *window, ULONG message, MPARAM first, MPARAM second)
             return entryMessage(window, message, first, second);
         }
         case WM_BUTTON1DOWN:
-        case WM_SETFOCUS:
             return entryMessage(window, message, first, second);
+        case WM_SETFOCUS:
+            /* The entry field's EN_SETFOCUS is 1, which for an MLE means MLN_OVERFLOW. */
+            controlRepaint(window);
+            controlNotify(window, (uintptr_t)second ? MLN_SETFOCUS : MLN_KILLFOCUS);
+            return 0;
         default:
             return WinDefWindowProc(window->hwnd, message, first, second);
     }
