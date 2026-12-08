@@ -212,6 +212,13 @@ LONG GpiCreateLogFont(HPS handle, PVOID name, LONG id, PFATTRS attrs)
             break;
         }
     }
+    /* Programs written for Warp 4 ask for WarpSans; Workplace Sans stands in for it. */
+    if (!matched && !strncasecmp(attrs->szFacename, "WarpSans", 8))
+    {
+        index = strcasestr(attrs->szFacename, "Bold") ? LX_HOST_FONT_WARPSANS_BOLD
+                                                      : LX_HOST_FONT_WARPSANS;
+        matched = TRUE;
+    }
     const unsigned font_count = lx_host_font_count();
     for (unsigned i = BUILTIN_FACES; i < font_count && !matched; i++)
         if (loaded_face_matches(i, attrs->szFacename))

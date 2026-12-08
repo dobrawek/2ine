@@ -55,8 +55,8 @@ static void generate(void *unused, float *output, int count, int frequency)
 
 int main(void)
 {
-    CHECK(lx_host_font_count() == 12);
-    CHECK(!lx_host_font_open(12, 16) && !lx_host_font_open(0, 0) && !lx_host_font_open(0, 513));
+    CHECK(lx_host_font_count() == 14);
+    CHECK(!lx_host_font_open(14, 16) && !lx_host_font_open(0, 0) && !lx_host_font_open(0, 513));
     for (unsigned i = 0; i < lx_host_font_count(); i++)
     {
         LxHostFont *font = lx_host_font_open(i, 16);
@@ -67,7 +67,9 @@ int main(void)
         CHECK(metrics.lowercase_descent >= 0 && metrics.lowercase_descent <= metrics.descent);
         CHECK(metrics.bold == ((i % 4) & 1) && metrics.italic == (((i % 4) >> 1) & 1));
         int wide = lx_host_font_advance(font, 'W'), narrow = lx_host_font_advance(font, 'i');
-        CHECK(wide > 0 && narrow > 0 && (i < 8 ? wide > narrow : wide == narrow));
+        /* Only the Courier substitutes, slots 8 to 11, are monospaced. */
+        CHECK(wide > 0 && narrow > 0 &&
+              (i < 8 || i >= LX_HOST_FONT_WARPSANS ? wide > narrow : wide == narrow));
         LxHostGlyph glyph;
         CHECK(lx_host_font_glyph(font, 'A', &glyph));
         CHECK(glyph.width > 0 && glyph.height > 0 && glyph.coverage && glyph.advance > 0);

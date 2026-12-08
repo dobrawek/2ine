@@ -2,6 +2,11 @@
 set(TWOINE_FREETYPE_VERSION 2.14.3)
 set(TWOINE_FREETYPE_SOURCE_DIR "" CACHE PATH "Local FreeType 2.14.3 source directory")
 set(TWOINE_FONT_DATA_DIR "" CACHE PATH "Local Liberation 2.1.5 TrueType font directory")
+set(TWOINE_WORKPLACE_FONT_DIR
+    ""
+    CACHE PATH
+    "Local Workplace Sans 1.04 bitmap-build directory (wpsu.ttf, wpsub.ttf, wpsu.txt)"
+)
 if(TWOINE_FREETYPE_SOURCE_DIR)
     file(READ "${TWOINE_FREETYPE_SOURCE_DIR}/include/freetype/freetype.h" _twoine_ft_header)
     foreach(component MAJOR MINOR PATCH)
@@ -90,4 +95,31 @@ foreach(family Sans Serif Mono)
 endforeach()
 
 configure_file("${TWOINE_FONT_DATA_DIR}/LICENSE" "${PROJECT_BINARY_DIR}/fonts/LICENSE" COPYONLY)
+
+# Workplace Sans stands in for WarpSans, Warp 4's system font. Its bitmap build embeds
+# hand-tuned strikes that look like WarpSans at its usual sizes.
+if(NOT TWOINE_WORKPLACE_FONT_DIR)
+    include(FetchContent)
+    FetchContent_Declare(
+        twoine_workplace_sans
+        URL http://www.altsan.org/creative/fonts/workplace/wpsu_bit_104.zip
+        URL_HASH SHA256=ea1fcecef5ad520996e7869124a24e69eeea6f089b56d9c081b36e4dc72d9f96
+    )
+    FetchContent_MakeAvailable(twoine_workplace_sans)
+    set(TWOINE_WORKPLACE_FONT_DIR "${twoine_workplace_sans_SOURCE_DIR}")
+endif()
+foreach(pair "wpsu.ttf;WorkplaceSans-Regular.ttf" "wpsub.ttf;WorkplaceSans-Bold.ttf"
+             "wpsu.txt;WorkplaceSans-LICENSE.txt"
+)
+    list(GET pair 0 _twoine_source)
+    list(GET pair 1 _twoine_target)
+    if(NOT EXISTS "${TWOINE_WORKPLACE_FONT_DIR}/${_twoine_source}")
+        message(FATAL_ERROR "Missing Workplace Sans file: ${_twoine_source}")
+    endif()
+    configure_file(
+        "${TWOINE_WORKPLACE_FONT_DIR}/${_twoine_source}"
+        "${PROJECT_BINARY_DIR}/fonts/${_twoine_target}"
+        COPYONLY
+    )
+endforeach()
 set(TWOINE_RUNTIME_FONT_DIR "${PROJECT_BINARY_DIR}/fonts")

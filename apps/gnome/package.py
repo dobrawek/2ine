@@ -145,7 +145,8 @@ def stage(build, destination, frontend):
             run(["patchelf", "--set-rpath", "$ORIGIN", binary])
     for source in (runtime / "fonts").iterdir():
         if source.suffix.lower() in (".pfb", ".fon") or (
-            source.suffix.lower() == ".ttf" and not source.name.startswith("Liberation")
+            source.suffix.lower() == ".ttf"
+            and not source.name.startswith(("Liberation", "WorkplaceSans"))
         ):
             raise ValueError(f"Unexpected private font in package inputs: {source.name}")
     # Include version-bound source licenses from the configured dependency inputs.

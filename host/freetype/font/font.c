@@ -23,7 +23,8 @@ static const char *files[] = {"LiberationSans-Regular.ttf",  "LiberationSans-Bol
                               "LiberationSerif-Regular.ttf", "LiberationSerif-Bold.ttf",
                               "LiberationSerif-Italic.ttf",  "LiberationSerif-BoldItalic.ttf",
                               "LiberationMono-Regular.ttf",  "LiberationMono-Bold.ttf",
-                              "LiberationMono-Italic.ttf",   "LiberationMono-BoldItalic.ttf"};
+                              "LiberationMono-Italic.ttf",   "LiberationMono-BoldItalic.ttf",
+                              "WorkplaceSans-Regular.ttf",   "WorkplaceSans-Bold.ttf"};
 
 static const char *warp_files[] = {"HELV.PFB", "HELVB.PFB", "HELVI.PFB", "HELVBI.PFB",
                                    "TNR.PFB",  "TNRB.PFB",  "TNRI.PFB",  "TNRBI.PFB",
@@ -141,8 +142,10 @@ LxHostFont *lx_host_font_open(unsigned index, unsigned pixels)
         return NULL;
     if (index >= BUNDLED_FONTS)
         return open_loaded(index - BUNDLED_FONTS, pixels);
+    /* Original Warp outline fonts replace only the Helv, Tms Rmn and Courier substitutes. */
     const char *warp_directory = getenv("TWOINE_WARP_FONT_DIRECTORY");
-    const int warp = warp_directory && *warp_directory;
+    const int warp =
+        warp_directory && *warp_directory && index < sizeof warp_files / sizeof warp_files[0];
     const char *file = warp ? warp_files[index] : files[index];
     char *directory = warp ? strdup(warp_directory) : font_directory();
     if (!directory)
@@ -317,8 +320,10 @@ int lx_host_font_glyph(LxHostFont *font, uint32_t codepoint, LxHostGlyph *glyph)
         return 0;
     FT_GlyphSlot slot = font->face->glyph;
     const FT_Bitmap *bitmap = &slot->bitmap;
+    /* Embedded bitmap strikes, such as Workplace Sans's, render one bit per pixel. */
+    const int mono = bitmap->pixel_mode == FT_PIXEL_MODE_MONO;
     if (bitmap->width > MAX_GLYPH_BITMAP || bitmap->rows > MAX_GLYPH_BITMAP ||
-        bitmap->pixel_mode != FT_PIXEL_MODE_GRAY)
+        (bitmap->pixel_mode != FT_PIXEL_MODE_GRAY && !mono))
         return 0;
     glyph->width = (int)bitmap->width;
     glyph->height = (int)bitmap->rows;
@@ -332,8 +337,15 @@ int lx_host_font_glyph(LxHostFont *font, uint32_t codepoint, LxHostGlyph *glyph)
         if (!glyph->coverage)
             return 0;
         for (int y = 0; y < glyph->height; y++)
-            memcpy(glyph->coverage + (size_t)y * glyph->width,
-                   bitmap->buffer + (ptrdiff_t)y * bitmap->pitch, glyph->width);
+        {
+            const unsigned char *row = bitmap->buffer + (ptrdiff_t)y * bitmap->pitch;
+            uint8_t *out = glyph->coverage + (size_t)y * glyph->width;
+            if (mono)
+                for (int x = 0; x < glyph->width; x++)
+                    out[x] = (row[x >> 3] & (0x80 >> (x & 7))) ? 255 : 0;
+            else
+                memcpy(out, row, glyph->width);
+        }
     }
     return 1;
 }

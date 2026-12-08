@@ -25,6 +25,14 @@ typedef struct LxHostGlyph
     uint8_t *coverage;
 } LxHostGlyph;
 
+/* Bundled faces: Helv, Tms Rmn and Courier substitutes in four styles each, then Workplace
+   Sans regular and bold, the WarpSans look-alike. */
+enum
+{
+    LX_HOST_FONT_WARPSANS = 12,
+    LX_HOST_FONT_WARPSANS_BOLD = 13
+};
+
 /* Loaded font files follow the bundled faces. An index stays valid for the
    process: after the last unload, lx_host_font_open fails for that slot. */
 unsigned lx_host_font_count(void);

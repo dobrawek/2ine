@@ -77,6 +77,14 @@ are user-supplied and are not licensed or redistributed by this project.
 - Authors / origin credits: Steve Matteson; Ascender Corporation; Google; Red Hat; Liberation contributors
 - [Project](https://github.com/liberationfonts/liberation-fonts) · [Source](https://github.com/liberationfonts/liberation-fonts/tree/2.1.5) · [Download](https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz)
 
+## Workplace Sans
+
+- Version: 1.04
+- License: OFL-1.1
+- Used as: runtime
+- Authors / origin credits: Alexander Taylor
+- [Project](http://www.altsan.org/creative/fonts/workplace/) · [Source](http://www.altsan.org/creative/fonts/workplace/wpsu_src_104.zip) · [Download](http://www.altsan.org/creative/fonts/workplace/wpsu_bit_104.zip)
+
 ## TinySoundFont (minimal fallback)
 
 - Version: 853a0a171759f1ddba0de1442133a75912bbeffa

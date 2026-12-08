@@ -123,6 +123,21 @@
       "sourcePackage": null
     },
     {
+      "id": "workplace-sans",
+      "name": "Workplace Sans",
+      "version": "1.04",
+      "license": "OFL-1.1",
+      "authors": [
+        "Alexander Taylor"
+      ],
+      "homepage": "http://www.altsan.org/creative/fonts/workplace/",
+      "source": "http://www.altsan.org/creative/fonts/workplace/wpsu_src_104.zip",
+      "download": "http://www.altsan.org/creative/fonts/workplace/wpsu_bit_104.zip",
+      "role": "runtime",
+      "versionPolicy": "pinned",
+      "sourcePackage": null
+    },
+    {
       "id": "tinysoundfont",
       "name": "TinySoundFont (minimal fallback)",
       "version": "853a0a171759f1ddba0de1442133a75912bbeffa",

@@ -3,6 +3,7 @@
 #include "os2/include/private/pmwinp.h"
 #include "os2/include/private/pmgrep.h"
 #include "os2/ps/common/pm_text.h"
+#include "emulator/features.h"
 
 enum
 {
@@ -12,6 +13,8 @@ enum
     TEXT_MAX_LENGTH = 65536,
     /* The PM default font is 16 pels high on a 96 DPI display. */
     DEFAULT_FONT_PELS = 16,
+    /* Warp 4's default is 9.WarpSans; Workplace Sans has a bitmap strike at that size. */
+    WARP4_FONT_POINTS = 9,
     REFERENCE_DPI = 96,
     POINTS_PER_INCH = 72,
     MAX_FONT_POINTS = 384
@@ -330,6 +333,16 @@ LxHostFont *lx_pm_font(HPS hps)
     unsigned dpi = lx_pm_dc_dpi(ps->dc);
     unsigned index = HOST_FONT_SANS,
              pixels = (DEFAULT_FONT_PELS * dpi + REFERENCE_DPI / 2) / REFERENCE_DPI;
+    Window *window = ps->window;
+    if (lxRuntimeFrameStyle() == LX_FRAME_WARP4 && window && window != &desktop_window &&
+        window->class_proc && !isGuestProcedure(window->class_proc))
+    {
+        /* Warp 4's system window classes write in WarpSans, frame titles in its bold. A
+           program's own windows and other presentation spaces keep System Proportional. */
+        BOOL title = window->id == FID_TITLEBAR && isFrameWindow(window->parent);
+        index = title ? LX_HOST_FONT_WARPSANS_BOLD : LX_HOST_FONT_WARPSANS;
+        pixels = (WARP4_FONT_POINTS * dpi + POINTS_PER_INCH / 2) / POINTS_PER_INCH;
+    }
     char attribute[128] = {0};
     ULONG bytes = ps->window ? WinQueryPresParam(ps->window->hwnd, PP_FONTNAMESIZE, 0, NULL,
                                                  sizeof attribute - 1, attribute, 0)
@@ -342,7 +355,13 @@ LxHostFont *lx_pm_font(HPS hps)
         {
             const char *family = end + 1;
             pixels = (unsigned)(points * dpi + POINTS_PER_INCH / 2) / POINTS_PER_INCH;
-            if (!strncasecmp(family, "Courier", 7) || !strncasecmp(family, "System Monospaced", 17))
+            index = HOST_FONT_SANS;
+            BOOL warpsans =
+                !strncasecmp(family, "WarpSans", 8) || !strncasecmp(family, "Workplace Sans", 14);
+            if (warpsans)
+                index = LX_HOST_FONT_WARPSANS;
+            else if (!strncasecmp(family, "Courier", 7) ||
+                     !strncasecmp(family, "System Monospaced", 17))
                 index = HOST_FONT_MONOSPACED;
             else if (!strncasecmp(family, "Tms Rmn", 7) ||
                      !strncasecmp(family, "Times New Roman", 15))
@@ -355,7 +374,9 @@ LxHostFont *lx_pm_font(HPS hps)
                 if (!strncasecmp(p, "Italic", 6))
                     style |= HOST_FONT_ITALIC;
             }
-            index += style;
+            /* Workplace Sans has a bold face but no italic one. */
+            index = warpsans ? (style & HOST_FONT_BOLD ? LX_HOST_FONT_WARPSANS_BOLD : index)
+                             : index + style;
         }
     }
     if (ps->logical_fonts[ps->charset].defined)
