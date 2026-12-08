@@ -349,7 +349,8 @@ static void menu_open(Window *window, PmMenuItem *item)
             }
 }
 
-static void menu_activate(Window *window, int index)
+/* `pointer` is TRUE when the mouse chose the item, as WM_COMMAND reports it. */
+static void menu_activate(Window *window, int index, BOOL pointer)
 {
     PmMenu *menu = window->menu;
     if (index < 0 || (size_t)index >= menu->count)
@@ -385,7 +386,8 @@ static void menu_activate(Window *window, int index)
     }
     menu_finish(window);
     if (owner)
-        WinPostMsg(owner, message, (MPARAM)(uintptr_t)id, (MPARAM)(uintptr_t)1);
+        WinPostMsg(owner, message, (MPARAM)(uintptr_t)id,
+                   (MPARAM)(uintptr_t)(CMDSRC_MENU | (pointer ? 0x10000u : 0)));
 }
 
 static void menu_paint(Window *window)
@@ -594,7 +596,7 @@ static void menu_from_keyboard(Window *menu, int index)
         root->menu->focus = WinQueryFocus(HWND_DESKTOP);
     keyboard_menu = TRUE;
     if (index >= 0)
-        menu_activate(menu, index);
+        menu_activate(menu, index, FALSE);
     else
     {
         for (size_t i = 0; i < menu->menu->count; i++)
@@ -666,8 +668,8 @@ BOOL lx_pm_translate_key(AnchorBlock *anchor, PQMSG message)
     int letter = key_letter(flags, parameter);
     for (size_t i = 0; letter && bar && i < bar->menu->count; i++)
     {
-        const char *mnemonic = bar->menu->items[i].text ? strchr(bar->menu->items[i].text, '~')
-                                                        : NULL;
+        const char *mnemonic =
+            bar->menu->items[i].text ? strchr(bar->menu->items[i].text, '~') : NULL;
         if (mnemonic && toupper((unsigned char)mnemonic[1]) == letter &&
             menu_item_selectable(&bar->menu->items[i]))
         {
@@ -794,7 +796,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                     WinIsWindowVisible(menu->items[i].item.hwndSubMenu))
                     menu_finish(window);
                 else
-                    menu_activate(window, (int)i);
+                    menu_activate(window, (int)i, TRUE);
                 break;
             }
         return 0;
@@ -815,7 +817,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                     return 0;
                 }
                 if (menu->items[i].item.hwndSubMenu && menu_root(window)->menu->focus)
-                    menu_activate(window, (int)i);
+                    menu_activate(window, (int)i, TRUE);
                 else if (!(window->style & MS_ACTIONBAR))
                     menu_select(window, (int)i);
                 break;
@@ -834,8 +836,8 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
         if ((p & KC_VIRTUALKEY) && (key == VK_LEFT || key == VK_RIGHT))
         {
             /* Along the menu bar; from a pulldown, to the bar's next pulldown. */
-            Window *bar = (window->style & MS_ACTIONBAR) ? window
-                                                         : lx_pm_menu_window(menu->active_parent);
+            Window *bar =
+                (window->style & MS_ACTIONBAR) ? window : lx_pm_menu_window(menu->active_parent);
             if (bar && (bar->style & MS_ACTIONBAR) && bar->menu->count)
             {
                 int count = (int)bar->menu->count, index = bar->menu->selected;
@@ -847,7 +849,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                         break;
                 }
                 if (bar != window)
-                    menu_activate(bar, index);
+                    menu_activate(bar, index, FALSE);
                 else
                     menu_select(bar, index);
             }
@@ -858,7 +860,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
         {
             int direction = key == VK_DOWN ? 1 : -1;
             if (window->style & MS_ACTIONBAR)
-                menu_activate(window, menu->selected);
+                menu_activate(window, menu->selected, FALSE);
             else
                 for (int tries = 0, index = menu->selected; tries < (int)menu->count; tries++)
                 {
@@ -874,7 +876,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
         }
         if ((p & KC_VIRTUALKEY) && (key == VK_ENTER || key == VK_NEWLINE))
         {
-            menu_activate(window, menu->selected);
+            menu_activate(window, menu->selected, FALSE);
             keyboard_menu = FALSE;
             return 0;
         }
@@ -886,7 +888,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                 if (mnemonic && mnemonic[1] && character < 128 &&
                     toupper((unsigned char)mnemonic[1]) == toupper((int)character))
                 {
-                    menu_activate(window, (int)i);
+                    menu_activate(window, (int)i, FALSE);
                     break;
                 }
             }
