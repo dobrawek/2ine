@@ -426,11 +426,11 @@ frames add a close button before the minimize and maximize buttons of any frame 
 system menu and one of those buttons; Warp 3 frames show it only for `FCF_CLOSEBUTTON`,
 after the others. Warp 4 frames also take Warp 4's look, measured from Warp 4
 screenshots: flat title buttons with etched glyphs, an active title set into the frame,
-and light grey text on dark grey for an inactive title. Their system windows (titles,
-menus, controls) write in Workplace Sans, an OFL look-alike of Warp 4's WarpSans whose
-embedded bitmaps match it at 9 points. Titles use the bold face's bitmaps; other text
-is drawn from the regular face's smoothed outlines, which read better than its bitmaps. Fonts named WarpSans
-resolve to it. A program's own windows keep System Proportional, as on Warp 4.
+and light grey text on dark grey for an inactive title. Frame titles use the bold
+bitmaps of Workplace Sans, an OFL look-alike of Warp 4's WarpSans; other text in system
+windows (menus, dialogs, controls) is 10-point Liberation Sans. Fonts named WarpSans
+resolve to Workplace Sans, drawn from light-autohinted outlines. A program's own windows
+keep System Proportional, as on Warp 4.
 The `TWOINE_FRAME_STYLE` environment variable, with the same values, overrides it.
 OpenGL defaults to Mesa whenever its preference is unset. Other unset fields
 inherit the receiving runtime's compiled capabilities. PCM controls

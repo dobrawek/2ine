@@ -162,9 +162,10 @@ LxHostFont *lx_host_font_open(unsigned index, unsigned pixels)
     free(directory);
     LxHostFont *font = open_path(path, pixels);
     /* Workplace Sans's bitmap strikes look like WarpSans but blocky in running text, so
-       its regular face draws smooth outlines; the bold face keeps them for titles. */
+       its regular face draws outlines, light-autohinted as they are barely hinted; the bold
+       face keeps its bitmaps for titles. */
     if (font && index == LX_HOST_FONT_WARPSANS)
-        font->load = FT_LOAD_NO_BITMAP;
+        font->load = FT_LOAD_NO_BITMAP | FT_LOAD_FORCE_AUTOHINT | FT_LOAD_TARGET_LIGHT;
     free(path);
     return font;
 }
