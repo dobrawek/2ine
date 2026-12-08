@@ -95,6 +95,9 @@ LONG GpiCharStringPos(HPS handle, PRECTL rect, ULONG flags, LONG count, PCH text
 
 LONG GpiCharStringAt(HPS handle, PPOINTL point, LONG count, PCH text)
 {
+    TRACE_NATIVE("GpiCharStringAt(%u, %d,%d, %d, '%.*s')", (uint)handle, point ? (int)point->x : 0,
+                 point ? (int)point->y : 0, (int)count, text && count > 0 ? (int)count : 0,
+                 text ? (const char *)text : "");
     TRACE_NATIVE("GpiCharStringAt(%u, %p, %d, %p)", (uint)handle, point, (int)count, text);
     PresentationSpace *ps = lx_pm_font_space(handle);
     return ps ? lx_pm_text(handle, point, count, text,

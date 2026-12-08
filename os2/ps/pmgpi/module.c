@@ -101,6 +101,7 @@ BOOL GpiMove(HPS hps, PPOINTL point)
 
 BOOL GpiSetColor(HPS hps, LONG color)
 {
+    TRACE_NATIVE("GpiSetColor(%u, %#x)", (uint)hps, (uint)color);
     return lx_pm_color(hps, color) != CLR_ERROR;
 }
 
@@ -137,6 +138,8 @@ ULONG GpiQueryCp(HPS ps)
 BOOL GpiCreateLogColorTable(HPS ps, ULONG options, LONG format, LONG start, LONG count,
                             PLONG colors)
 {
+    TRACE_NATIVE("GpiCreateLogColorTable(%u, %#x, %d, %d, %d)", (uint)ps, (uint)options,
+                 (int)format, (int)start, (int)count);
     return lx_pm_color_table(ps, options, format, start, count, colors);
 }
 

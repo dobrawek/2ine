@@ -105,6 +105,7 @@ typedef struct PmSavedSpace
     LONG id;
     PmGpiState gpi;
     LxHandleBorrow palette_lease;
+    ULONG clip_region; /* the clip region selected when the PS was saved, or 0 */
     POINTL position;
     LONG color, back_color, mix, back_mix, line_type;
     LONG pattern_set, pattern;

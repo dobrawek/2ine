@@ -51,6 +51,7 @@ enum
 
 BOOL GpiSetMix(HPS handle, LONG mode)
 {
+    TRACE_NATIVE("GpiSetMix(%u, %d)", (uint)handle, (int)mode);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || mode < FM_DEFAULT || mode > FM_ONE || mode == MIX_UNUSED)
         return FALSE;
@@ -62,6 +63,7 @@ BOOL GpiSetMix(HPS handle, LONG mode)
 
 BOOL GpiSetBackMix(HPS handle, LONG mode)
 {
+    TRACE_NATIVE("GpiSetBackMix(%u, %d)", (uint)handle, (int)mode);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || mode < BM_DEFAULT || mode > BM_DESTTRANSPARENT || mode == MIX_UNUSED)
         return FALSE;
@@ -85,6 +87,7 @@ LONG GpiQueryBackMix(HPS handle)
 
 BOOL GpiSetBackColor(HPS handle, LONG color)
 {
+    TRACE_NATIVE("GpiSetBackColor(%u, %#x)", (uint)handle, (uint)color);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || lx_pm_resolve_color(handle, color) < 0)
         return FALSE;
@@ -126,6 +129,7 @@ LONG GpiQueryLineType(HPS handle)
 
 LONG GpiSavePS(HPS handle)
 {
+    TRACE_NATIVE("GpiSavePS(%u)", (uint)handle);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || ps->save_id == INT32_MAX)
         return GPI_ALTERROR;
@@ -139,6 +143,7 @@ LONG GpiSavePS(HPS handle)
         free(s);
         return GPI_ALTERROR;
     }
+    s->clip_region = GpiQueryClipRegion(handle);
     s->gpi = ps->gpi;
     s->position = ps->position;
     s->color = ps->color;
@@ -176,6 +181,7 @@ LONG GpiSavePS(HPS handle)
 
 BOOL GpiRestorePS(HPS handle, LONG id)
 {
+    TRACE_NATIVE("GpiRestorePS(%u, %d)", (uint)handle, (int)id);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || id == 0 || id < RESTORE_LAST)
         return FALSE;
@@ -217,6 +223,13 @@ BOOL GpiRestorePS(HPS handle, LONG id)
     ps->color_format = s->color_format;
     memcpy(ps->colors, s->colors, sizeof s->colors);
     memcpy(ps->color_valid, s->color_valid, sizeof s->color_valid);
+    /* The clip region selected at the save comes back; one selected since is deselected
+       and stays the application's to destroy. */
+    if (GpiQueryClipRegion(handle) != s->clip_region)
+    {
+        ULONG replaced = 0;
+        lx_pm_set_clip(handle, s->clip_region, &replaced);
+    }
     PmSavedSpace *end = s->next;
     while (ps->saved != end)
     {
@@ -432,6 +445,7 @@ LONG GpiQueryPattern(HPS handle)
 
 BOOL GpiSetPattern(HPS handle, LONG symbol)
 {
+    TRACE_NATIVE("GpiSetPattern(%u, %d)", (uint)handle, (int)symbol);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || symbol < PATSYM_DEFAULT || (symbol > PATSYM_DIAGHATCH && symbol != PATSYM_BLANK))
         return FALSE;

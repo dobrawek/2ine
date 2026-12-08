@@ -38,6 +38,7 @@ LONG GpiQueryRegionBox(HPS ps, ULONG region, PRECTL rect)
 
 LONG GpiSetClipRegion(HPS ps, ULONG region, PULONG old)
 {
+    TRACE_NATIVE("GpiSetClipRegion(%u, %u, %p)", (uint)ps, (uint)region, old);
     return lx_pm_set_clip(ps, region, old);
 }
 
@@ -89,6 +90,9 @@ LONG GpiQueryClipBox(HPS handle, PRECTL rect)
 
 LONG GpiIntersectClipRectangle(HPS handle, PRECTL rectangle)
 {
+    TRACE_NATIVE("GpiIntersectClipRectangle(%u, %d,%d-%d,%d)", (uint)handle,
+                 rectangle ? (int)rectangle->xLeft : 0, rectangle ? (int)rectangle->yBottom : 0,
+                 rectangle ? (int)rectangle->xRight : 0, rectangle ? (int)rectangle->yTop : 0);
     if (!rectangle || !lx_pm_valid_ps(handle))
         return RGN_ERROR;
     ULONG first = GpiQueryClipRegion(handle), created = 0;

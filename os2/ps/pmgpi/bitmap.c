@@ -31,6 +31,7 @@ BOOL GpiDeleteBitmap(ULONG bitmap)
 
 ULONG GpiSetBitmap(HPS ps, ULONG bitmap)
 {
+    TRACE_NATIVE("GpiSetBitmap(%u, %u)", (uint)ps, (uint)bitmap);
     return lx_pm_bitmap_select(ps, bitmap);
 }
 

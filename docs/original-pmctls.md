@@ -115,7 +115,7 @@ Checked with `ctldemo /R` on the native i386 backend.
 | Spin button | limits, value, text array | arrow glyphs are distorted |
 | Circular slider | range, value, scale, title | the pointer is drawn at the wrong angle |
 | Container | details view, records, selection, scroll bars | title is truncated; columns after the first are empty |
-| Notebook | pages, page windows, status text, page buttons | only the last major tab is drawn; parts of the tab area are left unpainted |
+| Notebook | pages, page windows, major tabs, status text, page buttons | |
 
 Mouse and keyboard handling of the controls has not been reviewed.
 

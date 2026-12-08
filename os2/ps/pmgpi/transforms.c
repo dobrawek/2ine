@@ -76,6 +76,8 @@ BOOL GpiQueryModelTransformMatrix(HPS h, LONG count, PVOID out)
 
 BOOL GpiSetModelTransformMatrix(HPS h, LONG count, PVOID in, LONG options)
 {
+    TRACE_NATIVE("GpiSetModelTransformMatrix(%u, %d, %p, %d)", (uint)h, (int)count, in,
+                 (int)options);
     PresentationSpace *p = gpi_space(h);
     if (!p || count < 0 || count > GPI_MATRIX_ELEMENTS || (count && !in))
         return FALSE;
