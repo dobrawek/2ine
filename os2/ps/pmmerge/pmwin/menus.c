@@ -1,6 +1,7 @@
 /* Public domain. No rights reserved. Wholly AI-authored. */
 /* Resource menus and menu messages share the same item and popup lifetime. */
 #include "os2/include/private/pmwinp.h"
+#include "emulator/features.h"
 #include "os2/include/bsedos.h"
 #include "os2/include/private/pmwctlp.h"
 #include "os2/include/private/pmgrep.h"
@@ -90,6 +91,17 @@ fail:
     return FALSE;
 }
 
+/* OS/2 Warp 4 added a close button after the minimize and maximize buttons. A frame gets
+   one when it asks with FCF_CLOSEBUTTON, and, so that programs written before Warp 4 have
+   it too, when it has a system menu and a minimize or maximize button. With the Warp 3
+   frame style only FCF_CLOSEBUTTON adds one. */
+BOOL frameCloseButton(ULONG flags)
+{
+    return (flags & FCF_CLOSEBUTTON) ||
+           (lxRuntimeFrameStyle() == LX_FRAME_WARP4 && (flags & FCF_SYSMENU) &&
+            (flags & (FCF_MINBUTTON | FCF_MAXBUTTON)));
+}
+
 BOOL createMinMaxMenu(Window *frame, ULONG flags)
 {
     HWND bar =
@@ -97,10 +109,11 @@ BOOL createMinMaxMenu(Window *frame, ULONG flags)
                         0, 0, 1, 1, frame->hwnd, HWND_TOP, FID_MINMAX, NULL, NULL);
     if (!bar)
         return FALSE;
-    const USHORT commands[] = {SC_MINIMIZE, SC_MAXIMIZE};
-    const ULONG buttons[] = {FCF_MINBUTTON, FCF_MAXBUTTON};
-    for (unsigned i = 0; i < 2; i++)
-        if (flags & buttons[i])
+    const USHORT commands[] = {SC_MINIMIZE, SC_MAXIMIZE, SC_CLOSE};
+    const BOOL present[] = {(flags & FCF_MINBUTTON) != 0, (flags & FCF_MAXBUTTON) != 0,
+                            frameCloseButton(flags)};
+    for (unsigned i = 0; i < 3; i++)
+        if (present[i])
         {
             MENUITEM item = {MIT_END, MIS_TEXT | MIS_SYSCOMMAND, 0, commands[i], 0, 0};
             if ((intptr_t)WinSendMsg(bar, MM_INSERTITEM, &item, "") == MIT_ERROR)
@@ -184,7 +197,8 @@ static BOOL title_menu_item(const Window *window, const PmMenuItem *item)
         return !(item->item.afStyle & (MIS_BITMAP | MIS_OWNERDRAW)); /* Keep custom drawing. */
     return (window->style & MS_TITLEBUTTON) && window->id == FID_MINMAX &&
            isFrameWindow(window->parent) && (item->item.afStyle & MIS_SYSCOMMAND) &&
-           (item->item.id == SC_MINIMIZE || item->item.id == SC_MAXIMIZE);
+           (item->item.id == SC_MINIMIZE || item->item.id == SC_MAXIMIZE ||
+            item->item.id == SC_CLOSE);
 }
 
 static void menu_layout(Window *window)
@@ -455,6 +469,19 @@ static void menu_paint(Window *window)
                 {
                     RECTL back = {x - pel, y + 3 * pel, x + 5 * pel, y + 5 * pel};
                     WinFillRect(ps, &back, foreground);
+                }
+            }
+            else if (item->item.id == SC_CLOSE)
+            {
+                /* An X of two-pel-wide diagonals. */
+                for (LONG d = -4; d <= 4; d++)
+                {
+                    RECTL down = {x + d * pel, y - d * pel - pel, x + (d + 2) * pel,
+                                  y - d * pel + pel},
+                          up = {x + d * pel, y + d * pel - pel, x + (d + 2) * pel,
+                                y + d * pel + pel};
+                    WinFillRect(ps, &down, foreground);
+                    WinFillRect(ps, &up, foreground);
                 }
             }
             else

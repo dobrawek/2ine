@@ -27,7 +27,16 @@ enum
 
 int lxRuntimeFeatureEnabled(LxRuntimeFeature feature);
 int lxRuntimeOpenGLProvider(void);
+
+enum
+{
+    LX_FRAME_WARP4, /* frames with a system menu and min/max buttons get a close button */
+    LX_FRAME_WARP3
+};
+
 int lxRuntimeWindowChrome(void);
+/* TWOINE_FRAME_STYLE (warp4 or warp3) overrides system.frame_style. */
+int lxRuntimeFrameStyle(void);
 int lxRuntimeTlsUpgrade(void);
 /* Configuration is read before guest threads start. */
 int lxRuntimeConfigureFeature(const char *name, const char *value);

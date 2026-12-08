@@ -421,6 +421,10 @@ Graphics and media preferences live in the optional `system` fields `opengl`
 is `both`. Native-only mode uses the host frame for top-level application windows;
 embedded OS/2 document windows retain their guest controls. OS/2-only mode hides
 the host frame and uses the guest title bar and controls. Changes apply next launch.
+`system.frame_style` selects `warp4` (the default) or `warp3` OS/2 frames. Warp 4
+frames add a close button after the minimize and maximize buttons of any frame with a
+system menu and one of those buttons; Warp 3 frames show it only for `FCF_CLOSEBUTTON`.
+The `TWOINE_FRAME_STYLE` environment variable, with the same values, overrides it.
 OpenGL defaults to Mesa whenever its preference is unset. Other unset fields
 inherit the receiving runtime's compiled capabilities. PCM controls
 sampled/DART audio and movie sound; MIDI synthesis remains independent, and the

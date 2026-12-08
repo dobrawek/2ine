@@ -338,6 +338,7 @@ typedef struct PmMenu
 
 LX_PRIVATE BOOL createSystemMenu(Window *frame, ULONG flags);
 LX_PRIVATE BOOL createMinMaxMenu(Window *frame, ULONG flags);
+LX_PRIVATE BOOL frameCloseButton(ULONG flags);
 Window *lx_pm_menu_window(HWND handle);
 BOOL lx_pm_translate_key(AnchorBlock *anchor, PQMSG message);
 BOOL lx_pm_menu_attach(HWND menu, HWND parent);

@@ -301,7 +301,8 @@ ULONG frameFormatPositions(Window *window, MPARAM output, MPARAM client_rect)
     LONG system_width = system && title ? title : 0;
     LONG button_width = buttons && title ? WinQuerySysValue(HWND_DESKTOP, SV_CXMINMAXBUTTON) *
                                                (!!(window->frame_flags & FCF_MINBUTTON) +
-                                                !!(window->frame_flags & FCF_MAXBUTTON))
+                                                !!(window->frame_flags & FCF_MAXBUTTON) +
+                                                !!frameCloseButton(window->frame_flags))
                                          : 0;
     if (title)
     {
@@ -582,7 +583,8 @@ BOOL WinCreateFrameControls(HWND handle, PFRAMECDATA data, PSZ title)
     if ((data->flCreateFlags & FCF_SYSMENU) && !WinWindowFromID(handle, FID_SYSMENU) &&
         !createSystemMenu(window, window->frame_flags))
         return FALSE;
-    if ((data->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON)) &&
+    if (((data->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON)) ||
+         frameCloseButton(data->flCreateFlags)) &&
         !WinWindowFromID(handle, FID_MINMAX) && !createMinMaxMenu(window, window->frame_flags))
         return FALSE;
     HMODULE resources = data->hmodResources;

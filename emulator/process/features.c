@@ -1,6 +1,7 @@
 /* Public domain. No rights reserved. Wholly AI-authored. */
 #include "emulator/features.h"
 #include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef TWOINE_VIDEO
 #define TWOINE_VIDEO 0
@@ -8,6 +9,7 @@
 static int features[LX_FEATURE_COUNT] = {TWOINE_VIDEO, 1, 1, 1};
 static int opengl = LX_OPENGL_MESA;
 static int window_chrome = LX_CHROME_BOTH;
+static int frame_style = LX_FRAME_WARP4;
 static int tls_upgrade = 1;
 
 static int same(const char *a, const char *b)
@@ -31,6 +33,18 @@ int lxRuntimeOpenGLProvider(void)
 int lxRuntimeWindowChrome(void)
 {
     return window_chrome;
+}
+
+static int parse_frame_style(const char *value)
+{
+    return same(value, "warp4") ? LX_FRAME_WARP4 : same(value, "warp3") ? LX_FRAME_WARP3 : -1;
+}
+
+int lxRuntimeFrameStyle(void)
+{
+    const char *forced = getenv("TWOINE_FRAME_STYLE");
+    int style = forced ? parse_frame_style(forced) : -1;
+    return style >= 0 ? style : frame_style;
 }
 
 int lxRuntimeTlsUpgrade(void)
@@ -69,6 +83,14 @@ int lxRuntimeConfigureFeature(const char *name, const char *value)
             window_chrome = LX_CHROME_BOTH;
         else
             return -1;
+        return 1;
+    }
+    if (!strcmp(name, "frame_style"))
+    {
+        int style = parse_frame_style(value);
+        if (style < 0)
+            return -1;
+        frame_style = style;
         return 1;
     }
     if (!strcmp(name, "opengl"))

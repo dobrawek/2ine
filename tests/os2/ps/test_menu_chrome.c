@@ -65,6 +65,30 @@ int main(void)
     CHECK(lxRuntimeWindowChrome() == LX_CHROME_BOTH);
     HWND parent = WinCreateWindow(HWND_DESKTOP, "menu-parent", "Menu test", WS_VISIBLE, 0, 0, 300,
                                   200, 0, HWND_TOP, 1, NULL, NULL);
+    /* Warp 4 frames with a system menu and min/max buttons end them with a close button;
+       Warp 3 frames only with FCF_CLOSEBUTTON. */
+    CHECK(lxRuntimeFrameStyle() == LX_FRAME_WARP4);
+    CHECK(lxRuntimeConfigureFeature("frame_style", "warp2") == -1);
+    for (unsigned style = 0; style < 2; style++)
+    {
+        static const char *styles[] = {"warp4", "warp3"};
+        static const ULONG extra[] = {0, FCF_CLOSEBUTTON};
+        for (unsigned asked = 0; asked < 2; asked++)
+        {
+            CHECK(lxRuntimeConfigureFeature("frame_style", styles[style]) == 1);
+            ULONG buttons =
+                FCF_TITLEBAR | FCF_SYSMENU | FCF_MINBUTTON | FCF_MAXBUTTON | extra[asked];
+            HWND buttons_client = 0;
+            HWND buttons_frame = WinCreateStdWindow(parent, WS_VISIBLE, &buttons, "menu-parent",
+                                                    "Buttons", 0, 0, 0, &buttons_client);
+            Window *minmax = lx_pm_menu_window(WinWindowFromID(buttons_frame, FID_MINMAX));
+            BOOL closes = style == 0 || asked;
+            CHECK(minmax && minmax->menu->count == (closes ? 3u : 2u));
+            CHECK(!closes || minmax->menu->items[2].item.id == SC_CLOSE);
+            CHECK(WinDestroyWindow(buttons_frame));
+        }
+    }
+    CHECK(lxRuntimeConfigureFeature("frame_style", "warp4") == 1);
     ULONG flags = FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER;
     HWND client = 0;
     HWND frame = WinCreateStdWindow(parent, WS_VISIBLE, &flags, "menu-parent", "Child frame", 0, 0,
@@ -164,7 +188,9 @@ int main(void)
             CHECK(before.x > 0 && before.cy < 160);
             Window *buttons = lx_pm_menu_window(minmax);
             LONG button_width = WinQuerySysValue(HWND_DESKTOP, SV_CXMINMAXBUTTON);
-            CHECK(buttons && buttons->menu->count == 2 && buttons->w == button_width * 2);
+            /* Minimize, maximize and the Warp 4 close button. */
+            CHECK(buttons && buttons->menu->count == 3 && buttons->w == button_width * 3 &&
+                  buttons->menu->items[2].item.id == SC_CLOSE);
             WinSendMsg(minmax, WM_PAINT, 0, 0);
             WinSendMsg(minmax, WM_BUTTON1DOWN, point(button_width + 2, 2), 0);
             dispatch_pending(anchor);

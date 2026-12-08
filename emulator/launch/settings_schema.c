@@ -53,6 +53,11 @@ int launch_validate_system(TbBall *c)
             if (strcmp(v, "mesa") && strcmp(v, "original") && strcmp(v, "off"))
                 return tb_ball_fail(c, "opengl must be mesa, original or off");
         }
+        else if (!strcmp(entry->string, "frame_style"))
+        {
+            if (strcmp(v, "warp4") && strcmp(v, "warp3"))
+                return tb_ball_fail(c, "frame_style must be warp4 or warp3");
+        }
         else if (!strcmp(entry->string, "window_chrome"))
         {
             if (strcmp(v, "native") && strcmp(v, "os2") && strcmp(v, "both"))
