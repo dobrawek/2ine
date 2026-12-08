@@ -53,6 +53,7 @@ LX_NATIVE_FORWARDER(lx_forward_757, "PMMERGE", 5195, "");
 LX_NATIVE_FORWARDER(lx_forward_758, "PMMERGE", 5194, "");
 LX_NATIVE_FORWARDER(lx_forward_759, "PMMERGE", 5196, "");
 LX_NATIVE_FORWARDER(lx_forward_760, "PMMERGE", 5197, "");
+LX_NATIVE_FORWARDER(lx_forward_761, "PMMERGE", 5202, "");
 LX_NATIVE_FORWARDER(lx_forward_762, "PMMERGE", 5200, "");
 LX_NATIVE_FORWARDER(lx_forward_763, "PMMERGE", 5201, "");
 LX_NATIVE_FORWARDER(lx_forward_764, "PMMERGE", 5203, "");
@@ -83,6 +84,7 @@ LX_NATIVE_FORWARDER(lx_forward_797, "PMMERGE", 5248, "");
 LX_NATIVE_FORWARDER(lx_forward_798, "PMMERGE", 5249, "");
 LX_NATIVE_FORWARDER(lx_forward_799, "PMMERGE", 5251, "");
 LX_NATIVE_FORWARDER(lx_forward_800, "PMMERGE", 5252, "");
+LX_NATIVE_FORWARDER(lx_forward_801, "PMMERGE", 5253, "");
 LX_NATIVE_FORWARDER(lx_forward_802, "PMMERGE", 5254, "");
 LX_NATIVE_FORWARDER(lx_forward_804, "PMMERGE", 5256, "");
 LX_NATIVE_FORWARDER(lx_forward_805, "PMMERGE", 5258, "");
@@ -248,6 +250,7 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_758, "WinGetPhysKeyState", 758),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_759, "WinGetScreenPS", 759),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_760, "WinGetSysBitmap", 760),
+    LX_NATIVE_EXPORT_FORWARDER(lx_forward_761, "WinInSendMsg", 761),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_762, "WinInflateRect", 762),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_763, "WinInitialize", 763),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_764, "WinIntersectRect", 764),
@@ -278,6 +281,7 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_798, "WinQueryAccelTable", 798),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_799, "WinQueryActiveWindow", 799),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_800, "WinQueryAnchorBlock", 800),
+    LX_NATIVE_EXPORT_FORWARDER(lx_forward_801, "WinQueryAtomLength", 801),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_802, "WinQueryAtomName", 802),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_804, "WinQueryCapture", 804),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_805, "WinQueryClassName", 805),

@@ -172,6 +172,36 @@ extern "C"
     BOOL lx_pm_poll_input(void);
     LONG lx_pm_mouse_state(unsigned button);
 
+    /* PMCTLS's suballocation pool over caller-supplied shared memory. WinMspAlloc
+       returns the block as an offset from the pool so each mapping can address it. */
+
+    OS2EXPORT APIRET OS2API WinMspInit(PVOID memory, ULONG size, ULONG flags);
+    OS2EXPORT APIRET OS2API WinMspAlloc(PVOID memory, ULONG size, ULONG *offset);
+
+    enum
+    {
+        /* Bytes of pool header lx_pm_msp_size reads. */
+        LX_PM_MSP_HEADER_BYTES = 16
+    };
+
+    /* The initialised pool's length, or 0 when the header is not a pool. */
+    ULONG lx_pm_msp_size(const void *header);
+
+    /* PMCTLS's private heaps. Handles and blocks are guest words: a block is a guest
+       address, 0 on failure. WinXXFreeMem and WinXXDestroyHeap return 0 on success. */
+
+    OS2EXPORT ULONG OS2API WinXXCreateHeap(ULONG selector, ULONG size, ULONG flags);
+    OS2EXPORT ULONG OS2API WinXXCreateHeap2(ULONG selector, ULONG size, ULONG flags,
+                                            ULONG parameter_bytes, ULONG parameters);
+    OS2EXPORT ULONG OS2API WinXXDestroyHeap(ULONG heap);
+    OS2EXPORT ULONG OS2API WinXXAllocMem(ULONG heap, ULONG size);
+    OS2EXPORT ULONG OS2API WinXXFreeMem(ULONG heap, ULONG block);
+    OS2EXPORT ULONG OS2API WinXXReallocMem(ULONG heap, ULONG block, ULONG size);
+
+    /* The colour of control part `index` in PMMERGE's control colour map, after the
+       window's presentation parameters. */
+    OS2EXPORT LONG OS2API CtlQueryColor(HWND window, HPS ps, ULONG index, ULONG options);
+
     /* Update regions */
 
     BOOL lx_pm_validate_rect(HWND handle, const RECTL *rectangle, BOOL internal_only);

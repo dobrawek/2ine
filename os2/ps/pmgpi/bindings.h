@@ -602,6 +602,11 @@ done:
     return result;
 }
 
+static uint32 bridge32_GpiSetBitmapOwner(uint8 *a)
+{
+    return GpiSetBitmapOwner(gpi_word(a, 0), gpi_word(a, 1), gpi_word(a, 2));
+}
+
 static uint32 bridge32_GpiSetBitmapId(uint8 *a)
 {
     return GpiSetBitmapId(gpi_word(a, 0), gpi_word(a, 1), (LONG)gpi_word(a, 2));
@@ -954,6 +959,28 @@ static uint32 bridge32_GpiQueryPatternRefPoint(uint8 *a)
     POINTL p;
     return GpiQueryPatternRefPoint(gpi_word(a, 0), &p) &&
            lx_execution_write(GProcessState.execution, gpi_word(a, 1), &p, sizeof p);
+}
+
+static uint32 bridge32_GpiPolyLineDisjoint(uint8 *a)
+{
+    LONG count = (LONG)gpi_word(a, 1);
+    if (count < 0 || count > BRIDGE_MAX_POINTS)
+        return 0;
+    POINTL *points = count ? malloc((size_t)count * sizeof *points) : NULL;
+    if (count && (!points || !lx_execution_read(GProcessState.execution, gpi_word(a, 2), points,
+                                                (size_t)count * sizeof *points)))
+    {
+        free(points);
+        return 0;
+    }
+    uint32 result = GpiPolyLineDisjoint(gpi_word(a, 0), count, points);
+    free(points);
+    return result;
+}
+
+static uint32 bridge32_GpiSetLineWidth(uint8 *a)
+{
+    return GpiSetLineWidth(gpi_word(a, 0), (LONG)gpi_word(a, 1));
 }
 
 static uint32 bridge32_GpiPolyLine(uint8 *a)

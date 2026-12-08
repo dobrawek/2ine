@@ -220,6 +220,13 @@ HPS lx_pm_get_clip_ps(HWND window, ULONG flags)
     return handle;
 }
 
+HPS WinGetClipPS(HWND window, HWND clip, ULONG flags)
+{
+    TRACE_NATIVE("WinGetClipPS(%u, %u, %#x)", (uint)window, (uint)clip, (uint)flags);
+    (void)clip; /* the sibling to clip against; 2ine clips to the window itself */
+    return lx_pm_get_clip_ps(window, flags);
+}
+
 HPS WinGetScreenPS(HWND desktop)
 {
     if (desktop != HWND_DESKTOP)

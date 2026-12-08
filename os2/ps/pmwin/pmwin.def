@@ -54,6 +54,7 @@ EXPORTS
     WinGetPhysKeyState = PMMERGE.5194        @758
     WinGetScreenPS = PMMERGE.5196            @759
     WinGetSysBitmap = PMMERGE.5197           @760
+    WinInSendMsg = PMMERGE.5202              @761
     WinInflateRect = PMMERGE.5200            @762
     WinInitialize = PMMERGE.5201             @763
     WinIntersectRect = PMMERGE.5203          @764
@@ -84,6 +85,7 @@ EXPORTS
     WinQueryAccelTable = PMMERGE.5249        @798
     WinQueryActiveWindow = PMMERGE.5251      @799
     WinQueryAnchorBlock = PMMERGE.5252       @800
+    WinQueryAtomLength = PMMERGE.5253        @801
     WinQueryAtomName = PMMERGE.5254          @802
     WinQueryCapture = PMMERGE.5256           @804
     WinQueryClassName = PMMERGE.5258         @805

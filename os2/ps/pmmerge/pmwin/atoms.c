@@ -219,6 +219,12 @@ ULONG WinQueryAtomName(ULONG table, ULONG atom, PSZ output, ULONG capacity)
     return n;
 }
 
+ULONG WinQueryAtomLength(ULONG table, ULONG atom)
+{
+    char name[MAX_ATOM_NAME + 1];
+    return WinQueryAtomName(table, atom, name, sizeof name);
+}
+
 /* The name of a clipboard format registered in the system atom table, or NULL.
    The caller holds the clipboard lock. */
 const char *systemAtomName(ULONG format)

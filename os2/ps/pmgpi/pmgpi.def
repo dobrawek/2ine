@@ -116,6 +116,7 @@ EXPORTS
     GpiSetLineEnd                @528
     GpiSetLineJoin               @529
     GpiSetLineType               @530
+    GpiSetLineWidth              @531
     GpiSetLineWidthGeom          @532
     GpiSetMetaFileBits           @536
     GpiSetMix                    @537
@@ -132,6 +133,7 @@ EXPORTS
     GpiSetViewingLimits          @552
     GpiStrokePath                @554
     GpiWCBitBlt                  @557
+    GpiPolyLineDisjoint          @558
     GpiPathToRegion              @559
     GpiTranslate                 @564
     GpiScale                     @565
@@ -169,6 +171,7 @@ EXPORTS
     GpiPartialArc                @612
     GpiSetCharExtra              @614
     GpiLoadPublicFonts           @622
+    GpiSetBitmapOwner            @620
     GpiUnloadPublicFonts         @623
     GpiQueryTextAlignment        @648
     GpiSetTextAlignment          @649

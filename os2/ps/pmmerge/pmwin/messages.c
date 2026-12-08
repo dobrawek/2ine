@@ -390,12 +390,25 @@ typedef struct QueuedSend
     MPARAM first, second;
 } QueuedSend;
 
+/* Messages this thread is processing for a sender on another thread. */
+static _Thread_local ULONG foreign_sends;
+
 static uintptr_t deliverQueuedSend(void *context)
 {
     const QueuedSend *send = context;
     AnchorBlock *anchor = getAnchorBlockNoHAB();
     Window *win = anchor ? getWindowFromHWND(anchor, send->window) : NULL;
-    return win ? (uintptr_t)sendMessage(win, send->message, send->first, send->second) : 0;
+    foreign_sends++;
+    const uintptr_t result =
+        win ? (uintptr_t)sendMessage(win, send->message, send->first, send->second) : 0;
+    foreign_sends--;
+    return result;
+}
+
+BOOL WinInSendMsg(HAB hab)
+{
+    TRACE_NATIVE("WinInSendMsg(%u)", (uint)hab);
+    return foreign_sends != 0;
 }
 
 MRESULT WinSendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)

@@ -738,6 +738,32 @@ static uint32 bridge32_WinSubclassWindow(uint8 *a)
     return (uint32)(uintptr_t)WinSubclassWindow(pm_word(a, 0), (PFNWP)(uintptr_t)pm_word(a, 1));
 }
 
+static uint32 bridge32_WinGetClipPS(uint8 *a)
+{
+    return WinGetClipPS(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2));
+}
+
+static uint32 bridge32_WinCreateCursor(uint8 *a)
+{
+    RECTL clip;
+    const uint32 address = pm_word(a, 6);
+    if (address && !lx_execution_read(GProcessState.execution, address, &clip, sizeof clip))
+        return FALSE;
+    return WinCreateCursor(pm_word(a, 0), (LONG)pm_word(a, 1), (LONG)pm_word(a, 2),
+                           (LONG)pm_word(a, 3), (LONG)pm_word(a, 4), pm_word(a, 5),
+                           address ? &clip : NULL);
+}
+
+static uint32 bridge32_WinDestroyCursor(uint8 *a)
+{
+    return WinDestroyCursor(pm_word(a, 0));
+}
+
+static uint32 bridge32_WinSetPointerOwner(uint8 *a)
+{
+    return WinSetPointerOwner(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2));
+}
+
 static uint32 bridge32_WinGetPS(uint8 *a)
 {
     return WinGetPS(pm_word(a, 0));
@@ -1476,6 +1502,70 @@ static uint32 bridge32_WinMessageBox(uint8 *a)
     return result;
 }
 
+/* _Optlink entries receive EAX, EDX and ECX as words 0, 1 and 2. */
+static uint32 bridge32_WinMspInit(uint8 *a)
+{
+    const uint32 address = pm_word(a, 0), size = pm_word(a, 1);
+    void *pool =
+        lx_execution_memory(GProcessState.execution, address, size, LX_GUEST_READ | LX_GUEST_WRITE);
+    return pool ? WinMspInit(pool, size, pm_word(a, 2)) : ERROR_INVALID_ADDRESS;
+}
+
+static uint32 bridge32_WinMspAlloc(uint8 *a)
+{
+    const uint32 address = pm_word(a, 0);
+    uint8 *result =
+        lx_execution_memory(GProcessState.execution, pm_word(a, 2), sizeof(uint32), LX_GUEST_WRITE);
+    const void *header = lx_execution_memory(GProcessState.execution, address,
+                                             LX_PM_MSP_HEADER_BYTES, LX_GUEST_READ);
+    const uint32 size = header ? lx_pm_msp_size(header) : 0;
+    void *pool = size ? lx_execution_memory(GProcessState.execution, address, size,
+                                            LX_GUEST_READ | LX_GUEST_WRITE)
+                      : NULL;
+    if (!result || !pool)
+        return ERROR_INVALID_ADDRESS;
+    ULONG offset = 0;
+    const uint32 status = WinMspAlloc(pool, pm_word(a, 1), &offset);
+    lx_guest_store_u32(result, status ? 0 : address + offset);
+    return status;
+}
+
+static uint32 bridge32_CtlQueryColor(uint8 *a)
+{
+    return (uint32)CtlQueryColor(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2), pm_word(a, 3));
+}
+
+static uint32 bridge32_WinXXCreateHeap(uint8 *a)
+{
+    return WinXXCreateHeap(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2));
+}
+
+static uint32 bridge32_WinXXCreateHeap2(uint8 *a)
+{
+    return WinXXCreateHeap2(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2), pm_word(a, 3),
+                            pm_word(a, 4));
+}
+
+static uint32 bridge32_WinXXDestroyHeap(uint8 *a)
+{
+    return WinXXDestroyHeap(pm_word(a, 0));
+}
+
+static uint32 bridge32_WinXXAllocMem(uint8 *a)
+{
+    return WinXXAllocMem(pm_word(a, 0), pm_word(a, 1));
+}
+
+static uint32 bridge32_WinXXFreeMem(uint8 *a)
+{
+    return WinXXFreeMem(pm_word(a, 0), pm_word(a, 1));
+}
+
+static uint32 bridge32_WinXXReallocMem(uint8 *a)
+{
+    return WinXXReallocMem(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2));
+}
+
 static uint32 bridge32_WinAlarm(uint8 *a)
 {
     return WinAlarm(lx_guest_load_u32(a), lx_guest_load_u32(a + 4));
@@ -1860,6 +1950,16 @@ static uint32 bridge32_WinLoadMessage(uint8 *a)
 done:
     lx_execution_release(&p4);
     return result;
+}
+
+static uint32 bridge32_WinQueryAtomLength(uint8 *a)
+{
+    return WinQueryAtomLength(pm_word(a, 0), pm_word(a, 1));
+}
+
+static uint32 bridge32_WinInSendMsg(uint8 *a)
+{
+    return WinInSendMsg(pm_word(a, 0));
 }
 
 static uint32 bridge32_WinQueryAtomName(uint8 *a)

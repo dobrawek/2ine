@@ -218,6 +218,19 @@ LONG GpiWCBitBlt(HPS destination, ULONG handle, LONG count, PPOINTL points, LONG
     return result;
 }
 
+/* PM gives a bitmap to another process, or to none (0, which makes it global), so it
+   outlives its creator. A 2ine bitmap belongs to its PM instance, not a process, so
+   only the handle is checked. */
+BOOL GpiSetBitmapOwner(HPS ps, ULONG bitmap, ULONG owner)
+{
+    TRACE_NATIVE("GpiSetBitmapOwner(%u, %u, %u)", (uint)ps, (uint)bitmap, (uint)owner);
+    LxHandleBorrow borrow = {0};
+    if (!lx_pm_bitmap(bitmap, &borrow))
+        return FALSE;
+    lx_handle_release(&borrow);
+    return TRUE;
+}
+
 BOOL GpiSetBitmapId(HPS handle, ULONG bitmap, LONG id)
 {
     PresentationSpace *ps = lx_pm_font_space(handle);
