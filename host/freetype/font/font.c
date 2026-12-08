@@ -16,6 +16,7 @@ struct LxHostFont
     FT_Library library;
     FT_Face face;
     unsigned pixels;
+    FT_Int32 load; /* FT_LOAD_* flags added to every glyph load */
 };
 
 static const char *files[] = {"LiberationSans-Regular.ttf",  "LiberationSans-Bold.ttf",
@@ -160,6 +161,10 @@ LxHostFont *lx_host_font_open(unsigned index, unsigned pixels)
     snprintf(path, length, "%s/%s", directory, file);
     free(directory);
     LxHostFont *font = open_path(path, pixels);
+    /* Workplace Sans's bitmap strikes look like WarpSans but blocky in running text, so
+       its regular face draws smooth outlines; the bold face keeps them for titles. */
+    if (font && index == LX_HOST_FONT_WARPSANS)
+        font->load = FT_LOAD_NO_BITMAP;
     free(path);
     return font;
 }
@@ -254,7 +259,7 @@ int lx_host_font_metrics(LxHostFont *font, LxHostFontMetrics *metrics)
         metrics->leading = 0;
     for (unsigned point = 'a'; point <= 'z'; point++)
     {
-        if (FT_Load_Char(face, point, FT_LOAD_DEFAULT))
+        if (FT_Load_Char(face, point, FT_LOAD_DEFAULT | font->load))
             return 0;
         FT_Glyph_Metrics *glyph = &face->glyph->metrics;
         int ascent = (int)(glyph->horiBearingY + F26DOT6_ONE - 1) / F26DOT6_ONE;
@@ -289,14 +294,15 @@ int lx_host_font_metrics(LxHostFont *font, LxHostFontMetrics *metrics)
     }
     if (!metrics->average_width)
         metrics->average_width = lx_host_font_advance(font, 'n');
-    if (!metrics->x_height && !FT_Load_Char(face, 'x', FT_LOAD_DEFAULT))
+    if (!metrics->x_height && !FT_Load_Char(face, 'x', FT_LOAD_DEFAULT | font->load))
         metrics->x_height = (int)(face->glyph->metrics.height + F26DOT6_ONE - 1) / F26DOT6_ONE;
     return 1;
 }
 
 int lx_host_font_advance(LxHostFont *font, uint32_t codepoint)
 {
-    if (!font || codepoint > MAX_UNICODE || FT_Load_Char(font->face, codepoint, FT_LOAD_DEFAULT))
+    if (!font || codepoint > MAX_UNICODE ||
+        FT_Load_Char(font->face, codepoint, FT_LOAD_DEFAULT | font->load))
         return -1;
     return (int)(font->face->glyph->advance.x + F26DOT6_ONE / 2) / F26DOT6_ONE;
 }
@@ -316,7 +322,8 @@ int lx_host_font_glyph(LxHostFont *font, uint32_t codepoint, LxHostGlyph *glyph)
     if (!glyph)
         return 0;
     memset(glyph, 0, sizeof *glyph);
-    if (!font || codepoint > MAX_UNICODE || FT_Load_Char(font->face, codepoint, FT_LOAD_RENDER))
+    if (!font || codepoint > MAX_UNICODE ||
+        FT_Load_Char(font->face, codepoint, FT_LOAD_RENDER | font->load))
         return 0;
     FT_GlyphSlot slot = font->face->glyph;
     const FT_Bitmap *bitmap = &slot->bitmap;

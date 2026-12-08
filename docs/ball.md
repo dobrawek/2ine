@@ -428,7 +428,8 @@ after the others. Warp 4 frames also take Warp 4's look, measured from Warp 4
 screenshots: flat title buttons with etched glyphs, an active title set into the frame,
 and light grey text on dark grey for an inactive title. Their system windows (titles,
 menus, controls) write in Workplace Sans, an OFL look-alike of Warp 4's WarpSans whose
-embedded bitmaps match it at 9 points; titles use its bold face. Fonts named WarpSans
+embedded bitmaps match it at 9 points. Titles use the bold face's bitmaps; other text
+is drawn from the regular face's smoothed outlines, which read better than its bitmaps. Fonts named WarpSans
 resolve to it. A program's own windows keep System Proportional, as on Warp 4.
 The `TWOINE_FRAME_STYLE` environment variable, with the same values, overrides it.
 OpenGL defaults to Mesa whenever its preference is unset. Other unset fields
