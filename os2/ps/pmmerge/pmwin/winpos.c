@@ -349,7 +349,9 @@ BOOL WinSetWindowPos(HWND hwnd, HWND behind, LONG x, LONG y, LONG cx, LONG cy, U
         return FALSE;
     if (oldw != win->w || oldh != win->h)
         for (Window *child = win->children; child; child = child->sibling)
-            if (child->style & WS_MAXIMIZED)
+            /* A maximized document frame keeps filling its parent. WS_MAXIMIZED on any
+               other window is that control's own state: a custom control sizes itself. */
+            if ((child->style & WS_MAXIMIZED) && isFrameWindow(child))
                 WinSetWindowPos(child->hwnd, HWND_TOP, 0, 0, win->w, win->h,
                                 SWP_MOVE | SWP_SIZE | SWP_NOADJUST);
     win = getWindowFromHWND(anchor, hwnd);
