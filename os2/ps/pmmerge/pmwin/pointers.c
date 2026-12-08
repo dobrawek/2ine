@@ -468,6 +468,30 @@ static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags
         height = height * mini / width;
         width = mini;
     }
+    /* Combine the whole image with one read and one write where the destination holds it;
+       reading and writing each pel separately took tens of milliseconds per icon. */
+    uint32 *block = result && width && height && x >= 0 && y >= 0
+                        ? malloc((size_t)width * height * sizeof *block)
+                        : NULL;
+    if (block && lx_pm_raster_read(space, x, y, width, height, block))
+    {
+        for (unsigned row = 0; row < height; row++)
+            for (unsigned column = 0; column < width; column++)
+            {
+                if ((flags & DP_HALFTONED) && !((row + column) & 1))
+                    continue;
+                size_t at = (size_t)(row * image->height / height) * image->width +
+                            column * image->width / width;
+                uint32 *pel = &block[(size_t)row * width + column];
+                *pel = (*pel & (image->mask[at] ? 0xffffff : 0)) ^ image->pixels[at] ^
+                       (flags & DP_INVERTED ? 0xffffff : 0);
+            }
+        result = lx_pm_raster_write(space, x, y, width, height, block);
+        free(block);
+        lx_handle_release(&borrow);
+        return result;
+    }
+    free(block);
     for (unsigned row = 0; result && row < height; row++)
         for (unsigned column = 0; result && column < width; column++)
         {
