@@ -850,6 +850,28 @@ static uint32 bridge32_DosError(uint8 *a)
     return DosError(lx_guest_load_u32(a));
 }
 
+static uint32 bridge32_DosErrClass(uint8 *a)
+{
+    LxGuestBorrow output[3] = {0};
+    for (unsigned i = 0; i < 3; i++)
+        if (!lx_execution_borrow(GProcessState.execution, lx_guest_load_u32(a + 4 + i * 4), 4,
+                                 LX_GUEST_WRITE, &output[i]))
+        {
+            while (i--)
+                lx_execution_release(&output[i]);
+            return ERROR_INVALID_PARAMETER;
+        }
+    ULONG values[3];
+    const uint32 result = DosErrClass(lx_guest_load_u32(a), &values[0], &values[1], &values[2]);
+    for (unsigned i = 0; i < 3; i++)
+    {
+        if (!result)
+            lx_guest_store_u32(output[i].host, values[i]);
+        lx_execution_release(&output[i]);
+    }
+    return result;
+}
+
 static uint32 bridge32_DosAcknowledgeSignalException(uint8 *a)
 {
     return DosAcknowledgeSignalException(lx_guest_load_u32(a));

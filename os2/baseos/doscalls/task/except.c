@@ -194,6 +194,54 @@ APIRET DosError(ULONG error)
     return ERROR_GEN_FAILURE;
 }
 
+/* How DosErrClass describes an error: its class, the recommended action and where it
+   arose. The common file system and memory errors get their own row; any other code is
+   reported as an unknown error to be given up. The rows are 2ine's reading of the
+   documented ERRCLASS_*, ERRACT_* and ERRLOC_* meanings, not OS/2's own table. */
+static const struct
+{
+    ULONG error, error_class, action, locus;
+} ErrorClasses[] = {
+    {ERROR_FILE_NOT_FOUND, ERRCLASS_NOTFND, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_PATH_NOT_FOUND, ERRCLASS_NOTFND, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_NO_MORE_FILES, ERRCLASS_NOTFND, ERRACT_IGNORE, ERRLOC_DISK},
+    {ERROR_INVALID_DRIVE, ERRCLASS_NOTFND, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_TOO_MANY_OPEN_FILES, ERRCLASS_OUTRES, ERRACT_ABORT, ERRLOC_UNK},
+    {ERROR_NOT_ENOUGH_MEMORY, ERRCLASS_OUTRES, ERRACT_ABORT, ERRLOC_MEM},
+    {ERROR_DISK_FULL, ERRCLASS_OUTRES, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_ACCESS_DENIED, ERRCLASS_AUTH, ERRACT_USER, ERRLOC_UNK},
+    {ERROR_INVALID_HANDLE, ERRCLASS_APPERR, ERRACT_ABORT, ERRLOC_UNK},
+    {ERROR_INVALID_PARAMETER, ERRCLASS_APPERR, ERRACT_ABORT, ERRLOC_UNK},
+    {ERROR_INVALID_NAME, ERRCLASS_BADFMT, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_FILENAME_EXCED_RANGE, ERRCLASS_BADFMT, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_WRITE_PROTECT, ERRCLASS_MEDIA, ERRACT_INTRET, ERRLOC_DISK},
+    {ERROR_NOT_READY, ERRCLASS_HRDFAIL, ERRACT_INTRET, ERRLOC_DISK},
+    {ERROR_SHARING_VIOLATION, ERRCLASS_LOCKED, ERRACT_DLYRET, ERRLOC_DISK},
+    {ERROR_LOCK_VIOLATION, ERRCLASS_LOCKED, ERRACT_DLYRET, ERRLOC_DISK},
+    {ERROR_DRIVE_LOCKED, ERRCLASS_LOCKED, ERRACT_DLYRET, ERRLOC_DISK},
+    {ERROR_FILE_EXISTS, ERRCLASS_ALREADY, ERRACT_USER, ERRLOC_DISK},
+    {ERROR_ALREADY_EXISTS, ERRCLASS_ALREADY, ERRACT_USER, ERRLOC_UNK},
+};
+
+APIRET DosErrClass(ULONG error, PULONG error_class, PULONG action, PULONG locus)
+{
+    TRACE_NATIVE("DosErrClass(%u, %p, %p, %p)", (uint)error, error_class, action, locus);
+    if (!error_class || !action || !locus)
+        return ERROR_INVALID_PARAMETER;
+    *error_class = ERRCLASS_UNK;
+    *action = ERRACT_ABORT;
+    *locus = ERRLOC_UNK;
+    for (size_t i = 0; i < sizeof ErrorClasses / sizeof *ErrorClasses; i++)
+        if (ErrorClasses[i].error == error)
+        {
+            *error_class = ErrorClasses[i].error_class;
+            *action = ErrorClasses[i].action;
+            *locus = ErrorClasses[i].locus;
+            break;
+        }
+    return NO_ERROR;
+}
+
 APIRET DosAcknowledgeSignalException(ULONG ulSignalNum)
 {
     TRACE_NATIVE("DosAcknowledgeSignalException(%u)", (uint)ulSignalNum);

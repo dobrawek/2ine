@@ -101,6 +101,7 @@ EXPORTS
     Dos16EditName                 @191
     Dos16ForceDelete              @203
     DosSetMaxFH                   @209
+    DosErrClass                   @211
     DosError                      @212
     DosSetFileInfo                @218
     DosSetPathInfo                @219

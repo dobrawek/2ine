@@ -855,6 +855,8 @@ extern "C"
                                           PBYTE pBuf, ULONG cbBuf);
 
     OS2EXPORT APIRET OS2API DosError(ULONG error);
+    OS2EXPORT APIRET OS2API DosErrClass(ULONG error, PULONG error_class, PULONG action,
+                                        PULONG locus);
 
     OS2EXPORT APIRET OS2API DosSetExtLIBPATH(PSZ path, ULONG flags);
 
