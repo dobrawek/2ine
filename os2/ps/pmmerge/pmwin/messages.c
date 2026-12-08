@@ -182,12 +182,18 @@ const char *messageName(const ULONG msg)
 
 LX_HOST_THREAD_LOCAL PaintScope *ActivePaint;
 
+/* TRUE when a window procedure is guest code. */
+BOOL isGuestProcedure(PFNWP procedure)
+{
+    return GProcessState.execution && (uintptr_t)procedure <= UINT32_MAX &&
+           lx_execution_memory(GProcessState.execution, (uint32_t)(uintptr_t)procedure, 1,
+                               LX_GUEST_EXECUTE);
+}
+
 /* Calls a window procedure, in the guest when it is guest code. */
 MRESULT callWindowProcedure(Window *win, PFNWP procedure, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
-    if (GProcessState.execution && (uintptr_t)procedure <= UINT32_MAX &&
-        lx_execution_memory(GProcessState.execution, (uint32_t)(uintptr_t)procedure, 1,
-                            LX_GUEST_EXECUTE))
+    if (isGuestProcedure(procedure))
         return (MRESULT)(uintptr_t)lx_execution_callback32_4(
             GProcessState.execution, (uint32_t)(uintptr_t)procedure, win->hwnd, msg,
             (uint32_t)(uintptr_t)mp1, (uint32_t)(uintptr_t)mp2);

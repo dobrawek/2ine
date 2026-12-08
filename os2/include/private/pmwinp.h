@@ -226,6 +226,7 @@ LX_PRIVATE ULONG currentSystemTicks(void);
 LX_PRIVATE PFNWP defaultGuestWindowProc(void);
 LX_PRIVATE PFNWP defaultGuestDialogProc(void);
 LX_PRIVATE MRESULT sendMessage(Window *win, ULONG msg, MPARAM mp1, MPARAM mp2);
+LX_PRIVATE BOOL isGuestProcedure(PFNWP procedure);
 LX_PRIVATE MRESULT callWindowProcedure(Window *win, PFNWP procedure, ULONG msg, MPARAM mp1,
                                        MPARAM mp2);
 LX_PRIVATE BOOL destroyMessageQueue(AnchorBlock *anchor);
