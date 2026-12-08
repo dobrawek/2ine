@@ -189,6 +189,7 @@ BOOL WinSetOwner(HWND handle, HWND owner_handle)
             return FALSE;
         }
     window->owner = owner;
+    syncHostOwner(window);
     return TRUE;
 }
 

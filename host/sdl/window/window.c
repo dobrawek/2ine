@@ -445,6 +445,14 @@ int lx_host_window_border(LxHostWindow *window, int bordered)
            activateWindowSurface(window);
 }
 
+int lx_host_window_set_owner(LxHostWindow *window, LxHostWindow *owner)
+{
+    if (!window || window->owner || window == owner)
+        return window != NULL;
+    lx_sdl_prepare_renderer();
+    return SDL_SetWindowParent(window->window, owner ? owner->window : NULL);
+}
+
 int lx_host_window_focus(LxHostWindow *window)
 {
     lx_sdl_prepare_renderer();

@@ -148,6 +148,20 @@ void destroyWindow(AnchorBlock *anchor, Window *win)
     memset(win, '\0', sizeof(*win));
 }
 
+/* PM keeps a window above its owner. A top-level window's host window follows the
+   top-level window that holds its owner, so the display server keeps the order too. */
+void syncHostOwner(Window *window)
+{
+    if (!window || window->parent != &desktop_window || !window->heavy.window)
+        return;
+    Window *owner = window->owner;
+    while (owner && owner != &desktop_window && owner->parent != &desktop_window)
+        owner = owner->parent;
+    LxHostWindow *host =
+        owner && owner != &desktop_window && owner != window ? owner->heavy.window : NULL;
+    lx_host_window_set_owner(window->heavy.window, host);
+}
+
 HWND WinCreateWindow(HWND hwndParent, PSZ pszClass, PSZ pszName, ULONG flStyle, LONG x, LONG y,
                      LONG cx, LONG cy, HWND hwndOwner, HWND hwndInsertBehind, ULONG id,
                      PVOID pCtlData, PVOID pPresParams)
@@ -288,6 +302,8 @@ HWND WinCreateWindow(HWND hwndParent, PSZ pszClass, PSZ pszName, ULONG flStyle, 
     win->style = flStyle;
     win->id = id;
     win->owner = owner;
+    if (hwndParent == HWND_DESKTOP && !(owner && !strcmp(winclass->name, "#4")))
+        syncHostOwner(win);
     win->sibling = NULL;
     win->x = x;
     win->y = y;

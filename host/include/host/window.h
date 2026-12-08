@@ -46,6 +46,7 @@ int lx_host_window_minimize(LxHostWindow *window, int minimized);
    to give lx_host_window_position. With no window manager to ask, the caller
    sizes the window itself. */
 int lx_host_window_maximize(LxHostWindow *window, int maximized, int *width, int *height);
+
 /* What a point of a window is for the window manager. A display server that
    lets no program move or size its own window (Wayland) moves and sizes it for
    the pointer over these areas; the window gets no button press there. Where
@@ -63,6 +64,7 @@ typedef enum
     LX_HOST_HIT_SIZE_BOTTOMLEFT,
     LX_HOST_HIT_SIZE_LEFT
 } LxHostHit;
+
 /* The test receives the window's data and a point from its top left corner.
    It runs while host events are collected. One test serves every window. */
 void lx_host_window_set_hit_test(LxHostHit (*test)(void *data, int x, int y));
@@ -71,6 +73,9 @@ int lx_host_window_border(LxHostWindow *window, int bordered);
 int lx_host_window_resizable(LxHostWindow *window, int resizable);
 int lx_host_window_is_resizable(LxHostWindow *window);
 int lx_host_window_focus(LxHostWindow *window);
+/* Keeps a top-level window above another, as a dialog stays above the window that owns
+   it; a null owner releases it. Windows created with an owner are already kept so. */
+int lx_host_window_set_owner(LxHostWindow *window, LxHostWindow *owner);
 /* Opt-in mouse capture starts released and is never restored by focus alone. */
 int lx_host_window_set_capture(LxHostWindow *window, int captured);
 int lx_host_window_is_captured(LxHostWindow *window);
