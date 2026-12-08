@@ -2,6 +2,7 @@
 /* PM owns its palette and control metrics; screen dimensions come from the host display. */
 #include "os2/include/private/pmwinp.h"
 #include "os2/include/private/pmgrep.h"
+#include "emulator/features.h"
 
 /* Colours are indexed from SYSCLR_SHADOWHILITEBGND, the lowest system colour index. */
 static LONG changed_colors[SYSCLR_CSYSCOLORS], changed_values[SV_CSYSVALUES];
@@ -9,7 +10,12 @@ static unsigned char color_changed[SYSCLR_CSYSCOLORS], value_changed[SV_CSYSVALU
 
 enum
 {
-    MAX_RGB = 0xffffff
+    MAX_RGB = 0xffffff,
+    WARP4_INACTIVE_TITLE = 0x808080,
+    WARP4_INACTIVE_TITLE_TEXT = 0xcccccc,
+    /* Warp 4 spaces its 14-pel title button glyphs 22 pels apart at a 20-pel title. */
+    WARP4_TITLE_BUTTON = 22,
+    WARP3_TITLE_BUTTON = 16
 };
 
 static LONG display_metric(LONG pixels)
@@ -70,9 +76,14 @@ LONG WinQuerySysColor(HWND desktop, LONG index, LONG reserved)
     if (reserved || index < SYSCLR_SHADOWHILITEBGND || index > SYSCLR_HELPHILITE)
         SET_WIN_ERROR_AND_RETURN(anchor, PMERR_PARAMETER_OUT_OF_RANGE, 0);
     LONG slot = index - SYSCLR_SHADOWHILITEBGND;
-    return __atomic_load_n(&color_changed[slot], __ATOMIC_ACQUIRE)
-               ? __atomic_load_n(&changed_colors[slot], __ATOMIC_RELAXED)
-               : colors[slot];
+    if (__atomic_load_n(&color_changed[slot], __ATOMIC_ACQUIRE))
+        return __atomic_load_n(&changed_colors[slot], __ATOMIC_RELAXED);
+    /* Warp 4 shows an inactive title as light grey text on dark grey. */
+    if (lxRuntimeFrameStyle() == LX_FRAME_WARP4 && index == SYSCLR_INACTIVETITLE)
+        return WARP4_INACTIVE_TITLE;
+    if (lxRuntimeFrameStyle() == LX_FRAME_WARP4 && index == SYSCLR_INACTIVETITLETEXT)
+        return WARP4_INACTIVE_TITLE_TEXT;
+    return colors[slot];
 }
 
 LONG WinQuerySysValue(HWND desktop, LONG index)
@@ -125,9 +136,11 @@ LONG WinQuerySysValue(HWND desktop, LONG index)
         case SV_CYMINMAXBUTTON:
         case SV_CYMENU:
             return display_metric(20);
+        case SV_CXMINMAXBUTTON:
+            return display_metric(lxRuntimeFrameStyle() == LX_FRAME_WARP4 ? WARP4_TITLE_BUTTON
+                                                                          : WARP3_TITLE_BUTTON);
         case SV_CYVSLIDER:
         case SV_CXHSLIDER:
-        case SV_CXMINMAXBUTTON:
             return display_metric(16);
         case SV_CYFULLSCREEN:
             return desktop_window.h > display_metric(20) ? desktop_window.h - display_metric(20)

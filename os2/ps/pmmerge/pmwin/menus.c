@@ -109,10 +109,13 @@ BOOL createMinMaxMenu(Window *frame, ULONG flags)
                         0, 0, 1, 1, frame->hwnd, HWND_TOP, FID_MINMAX, NULL, NULL);
     if (!bar)
         return FALSE;
-    const USHORT commands[] = {SC_MINIMIZE, SC_MAXIMIZE, SC_CLOSE};
-    const BOOL present[] = {(flags & FCF_MINBUTTON) != 0, (flags & FCF_MAXBUTTON) != 0,
-                            frameCloseButton(flags)};
-    for (unsigned i = 0; i < 3; i++)
+    /* Warp 4 puts the close button before the others; FCF_CLOSEBUTTON on a Warp 3 frame
+       adds it after them. */
+    BOOL warp4 = lxRuntimeFrameStyle() == LX_FRAME_WARP4;
+    const USHORT commands[] = {SC_CLOSE, SC_MINIMIZE, SC_MAXIMIZE, SC_CLOSE};
+    const BOOL present[] = {warp4 && frameCloseButton(flags), (flags & FCF_MINBUTTON) != 0,
+                            (flags & FCF_MAXBUTTON) != 0, !warp4 && frameCloseButton(flags)};
+    for (unsigned i = 0; i < 4; i++)
         if (present[i])
         {
             MENUITEM item = {MIT_END, MIS_TEXT | MIS_SYSCOMMAND, 0, commands[i], 0, 0};
@@ -404,6 +407,83 @@ static void menu_activate(Window *window, int index, BOOL pointer)
                    (MPARAM)(uintptr_t)(CMDSRC_MENU | (pointer ? 0x10000u : 0)));
 }
 
+/* Warp 4 title buttons are flat; their glyphs are etched into the surface: a white line with
+   a dark grey line beside it, swapped while the button is pressed. Pels are display pels. */
+typedef struct Etch
+{
+    HPS ps;
+    LONG pel, light, dark;
+} Etch;
+
+static void etch_fill(const Etch *e, LONG x, LONG y, LONG w, LONG h, LONG color)
+{
+    RECTL r = {x * e->pel, y * e->pel, (x + w) * e->pel, (y + h) * e->pel};
+    WinFillRect(e->ps, &r, color);
+}
+
+/* A square outline with its lower-left corner at (x, y): raised outside, sunken inside. */
+static void etch_square(const Etch *e, LONG x, LONG y, LONG side)
+{
+    etch_fill(e, x, y + side - 1, side - 1, 1, e->light);
+    etch_fill(e, x, y + 1, 1, side - 1, e->light);
+    etch_fill(e, x, y, side, 1, e->dark);
+    etch_fill(e, x + side - 1, y, 1, side, e->dark);
+    etch_fill(e, x + 2, y + side - 3, side - 4, 1, e->dark);
+    etch_fill(e, x + 2, y + 3, 1, side - 5, e->dark);
+    etch_fill(e, x + 2, y + 2, side - 4, 1, e->light);
+    etch_fill(e, x + side - 3, y + 2, 1, side - 4, e->light);
+}
+
+/* One corner bracket with arms of length arm pointing right (dx = 1) or left, up or down. */
+static void etch_corner(const Etch *e, LONG x, LONG y, LONG dx, LONG dy, LONG arm)
+{
+    for (LONG i = 0; i < arm; i++)
+    {
+        etch_fill(e, x + dx * i, y, 1, 1, e->light);
+        etch_fill(e, x, y + dy * i, 1, 1, e->light);
+        etch_fill(e, x + dx * i + 1, y - 1, 1, 1, e->dark);
+        etch_fill(e, x + 1, y + dy * i - 1, 1, 1, e->dark);
+    }
+}
+
+static void warp4_title_button(HPS ps, const RECTL *rect, USHORT id, BOOL pressed, BOOL restore)
+{
+    LONG pel = lx_pm_display_scale(1);
+    Etch e = {ps, pel, pressed ? CLR_DARKGRAY : CLR_WHITE, pressed ? CLR_WHITE : CLR_DARKGRAY};
+    WinFillRect(ps, rect, SYSCLR_BUTTONMIDDLE);
+    /* The glyph box is 14 pels square, centred, and moves one pel while pressed. */
+    LONG x = (rect->xLeft + rect->xRight) / 2 / pel - 7 + !!pressed;
+    LONG y = (rect->yBottom + rect->yTop) / 2 / pel - 7 - !!pressed;
+    if (id == SC_CLOSE)
+    {
+        etch_square(&e, x, y, 14);
+        for (LONG i = 3; i <= 10; i++)
+        {
+            etch_fill(&e, x + i, y + i, 1, 1, e.light);
+            etch_fill(&e, x + i + 1, y + i, 1, 1, e.dark);
+        }
+    }
+    else if (id == SC_MAXIMIZE && restore)
+    {
+        etch_square(&e, x + 4, y + 4, 10);
+        etch_square(&e, x, y, 10);
+    }
+    else if (id == SC_MAXIMIZE)
+        etch_square(&e, x, y, 14);
+    else if (id == SC_MINIMIZE)
+    {
+        etch_corner(&e, x + 2, y + 11, 1, -1, 4);
+        etch_corner(&e, x + 11, y + 11, -1, -1, 4);
+        etch_corner(&e, x + 2, y + 3, 1, 1, 4);
+        etch_corner(&e, x + 11, y + 3, -1, 1, 4);
+    }
+    else
+    {
+        /* The system menu of a window without an icon: a black bar. */
+        etch_fill(&e, x + 2, y + 5, 10, 4, CLR_BLACK);
+    }
+}
+
 static void menu_paint(Window *window)
 {
     menu_layout(window);
@@ -412,7 +492,9 @@ static void menu_paint(Window *window)
     AnchorBlock *anchor = getAnchorBlockNoHAB();
     BOOL active = anchor->active == topLevelWindow(anchor, window->hwnd);
     LONG ordinary_background = (window->style & MS_TITLEBUTTON)
-                                   ? (active ? SYSCLR_ACTIVETITLE : SYSCLR_INACTIVETITLE)
+                                   ? (lxRuntimeFrameStyle() == LX_FRAME_WARP4 ? SYSCLR_BUTTONMIDDLE
+                                      : active                                ? SYSCLR_ACTIVETITLE
+                                               : SYSCLR_INACTIVETITLE)
                                    : CLR_PALEGRAY;
     LONG ordinary_foreground = (window->style & MS_TITLEBUTTON)
                                    ? (active ? SYSCLR_ACTIVETITLETEXT : SYSCLR_INACTIVETITLETEXT)
@@ -436,6 +518,12 @@ static void menu_paint(Window *window)
                                                                   : ordinary_foreground;
         LONG background = selected ? CLR_DARKBLUE : ordinary_background;
         WinFillRect(ps, &rect, background);
+        if (title_menu_item(window, item) && lxRuntimeFrameStyle() == LX_FRAME_WARP4)
+        {
+            warp4_title_button(ps, &rect, item->item.id, selected,
+                               window->parent && (window->parent->style & WS_MAXIMIZED));
+            continue;
+        }
         if (title_menu_item(window, item))
         {
             background = selected ? CLR_DARKBLUE : CLR_PALEGRAY;

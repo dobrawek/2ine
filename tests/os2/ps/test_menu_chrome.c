@@ -84,7 +84,8 @@ int main(void)
             Window *minmax = lx_pm_menu_window(WinWindowFromID(buttons_frame, FID_MINMAX));
             BOOL closes = style == 0 || asked;
             CHECK(minmax && minmax->menu->count == (closes ? 3u : 2u));
-            CHECK(!closes || minmax->menu->items[2].item.id == SC_CLOSE);
+            /* Warp 4 puts the close button first, Warp 3 last. */
+            CHECK(!closes || minmax->menu->items[style == 0 ? 0 : 2].item.id == SC_CLOSE);
             CHECK(WinDestroyWindow(buttons_frame));
         }
     }
@@ -188,14 +189,14 @@ int main(void)
             CHECK(before.x > 0 && before.cy < 160);
             Window *buttons = lx_pm_menu_window(minmax);
             LONG button_width = WinQuerySysValue(HWND_DESKTOP, SV_CXMINMAXBUTTON);
-            /* Minimize, maximize and the Warp 4 close button. */
+            /* The Warp 4 close button, minimize and maximize. */
             CHECK(buttons && buttons->menu->count == 3 && buttons->w == button_width * 3 &&
-                  buttons->menu->items[2].item.id == SC_CLOSE);
+                  buttons->menu->items[0].item.id == SC_CLOSE);
             WinSendMsg(minmax, WM_PAINT, 0, 0);
-            WinSendMsg(minmax, WM_BUTTON1DOWN, point(button_width + 2, 2), 0);
+            WinSendMsg(minmax, WM_BUTTON1DOWN, point(button_width * 2 + 2, 2), 0);
             dispatch_pending(anchor);
             CHECK(WinQueryWindowULong(top, QWL_STYLE) & WS_MAXIMIZED);
-            WinSendMsg(minmax, WM_BUTTON1DOWN, point(button_width + 2, 2), 0);
+            WinSendMsg(minmax, WM_BUTTON1DOWN, point(button_width * 2 + 2, 2), 0);
             dispatch_pending(anchor);
             CHECK(!(WinQueryWindowULong(top, QWL_STYLE) & WS_MAXIMIZED));
             CHECK(WinQueryWindowPos(top, &after) && after.x == 20 && after.y == 25 &&

@@ -16,8 +16,9 @@
 
 enum
 {
-    MENU_BAR_HEIGHT = 24, /* 96-DPI pels */
-    TITLE_TEXT_INSET = 3, /* pels */
+    MENU_BAR_HEIGHT = 24,        /* 96-DPI pels */
+    TITLE_TEXT_INSET = 3,        /* pels */
+    WARP4_TITLE_TEXT_INSET = 10, /* pels, measured on Warp 4 */
     TITLE_FLASH_MS = 500,
     MAX_FRAME_CONTROLS = 4096
 };
@@ -549,7 +550,22 @@ MRESULT OS2API frameControlProcedure(HWND handle, ULONG message, MPARAM first, M
             LONG background = active ? SYSCLR_ACTIVETITLE : SYSCLR_INACTIVETITLE;
             LONG foreground = active ? SYSCLR_ACTIVETITLETEXT : SYSCLR_INACTIVETITLETEXT;
             WinFillRect(space, &rect, background);
-            RECTL text = {TITLE_TEXT_INSET, 0, window->w - TITLE_TEXT_INSET, window->h};
+            if (active && lxRuntimeFrameStyle() == LX_FRAME_WARP4)
+            {
+                /* Warp 4 sets the active title into the frame: dark grey above and left,
+                   white below and right. */
+                LONG pel = lx_pm_display_scale(1);
+                RECTL edges[] = {{0, window->h - pel, window->w, window->h},
+                                 {0, 0, pel, window->h},
+                                 {0, 0, window->w, pel},
+                                 {window->w - pel, 0, window->w, window->h - pel}};
+                for (unsigned i = 0; i < 4; i++)
+                    WinFillRect(space, &edges[i], i < 2 ? CLR_DARKGRAY : CLR_WHITE);
+            }
+            LONG inset =
+                lx_pm_display_scale(lxRuntimeFrameStyle() == LX_FRAME_WARP4 ? WARP4_TITLE_TEXT_INSET
+                                                                            : TITLE_TEXT_INSET);
+            RECTL text = {inset, 0, window->w - inset, window->h};
             WinDrawText(space, -1, window->text ? window->text : "", &text, foreground, background,
                         DT_LEFT | DT_VCENTER);
             WinEndPaint(space);
