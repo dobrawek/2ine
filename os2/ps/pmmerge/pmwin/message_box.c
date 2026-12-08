@@ -149,6 +149,11 @@ static ULONG message_box(HWND parent, HWND owner, PSZ text, PSZ caption, ULONG i
         memcpy(bytes + offset, content, item->cchText + 1);
         offset += item->cchText + 1;
     }
+    /* The frame's control data is its FCF_* flags: a message box has a title bar, a system
+       menu and a dialog border. */
+    lx_guest_store_u32(bytes + offset, FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER);
+    items[0].offCtlData = (USHORT)offset;
+    offset += sizeof(ULONG);
     t->cbTemplate = offset;
     HWND window = WinCreateDlg(parent ? parent : HWND_DESKTOP, owner,
                                closable ? WinDefDlgProc : no_close_procedure, t, NULL);

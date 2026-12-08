@@ -592,6 +592,12 @@ static PDLGTEMPLATE file_template(uint8 *bytes, size_t capacity)
         memcpy(bytes + offset, c->text, length + 1);
         offset += length + 1;
     }
+    /* The dialog frame's control data is its FCF_* flags, as in OS/2's own file dialog. */
+    if (offset + sizeof(ULONG) > capacity)
+        return NULL;
+    lx_guest_store_u32(bytes + offset, FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER);
+    items[0].offCtlData = (USHORT)offset;
+    offset += sizeof(ULONG);
     t->cbTemplate = (USHORT)offset;
     return t;
 }
