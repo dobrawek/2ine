@@ -108,7 +108,7 @@ static VOID createSlider(HWND parent)
     label(parent, "Slider", 10, 445, 200);
     slider =
         WinCreateWindow(parent, WC_SLIDER, "",
-                        WS_VISIBLE | WS_TABSTOP | SLS_HORIZONTAL | SLS_CENTER | SLS_PRIMARYSCALE1 |
+                        WS_VISIBLE | WS_TABSTOP | SLS_HORIZONTAL | SLS_BOTTOM | SLS_PRIMARYSCALE1 |
                             SLS_HOMELEFT | SLS_BUTTONSLEFT | SLS_SNAPTOINCREMENT,
                         10, 385, 360, 58, parent, HWND_TOP, ID_SLIDER, &data, NULL);
     WinSendMsg(slider, SLM_SETTICKSIZE, MPFROM2SHORT(SMA_SETALLTICKS, 6), 0);

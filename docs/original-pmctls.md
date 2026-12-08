@@ -110,14 +110,15 @@ Checked with `ctldemo /R` on the native i386 backend.
 
 | Control | Works | Known defects |
 |---|---|---|
-| Slider | creation, ticks, arm position, painting | scale text is clipped at the top |
+| Slider | creation, ticks, scale text, arm position, painting | |
 | Value set | colour items, selection, painting | |
-| Spin button | limits, value, text array | arrow glyphs are distorted |
-| Circular slider | range, value, scale, title | the pointer is drawn at the wrong angle |
+| Spin button | limits, value, text array, painting | |
+| Circular slider | range, value, scale, title, painting | |
 | Container | details view, title, column data, records, selection, scroll bars | |
 | Notebook | pages, page windows, major tabs, status text, page buttons | |
 
-Mouse and keyboard handling of the controls has not been reviewed.
+The painting was judged by eye, not compared with a screenshot from OS/2. Mouse and
+keyboard handling of the controls has not been reviewed.
 
 A missing import ends the process when it is called. These are still missing and were
 not reached by the demo:

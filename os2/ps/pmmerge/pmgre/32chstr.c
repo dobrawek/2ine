@@ -91,13 +91,15 @@ static LONG draw_text(HPS handle, LONG count, PCH text, PRECTL rect, LONG foregr
                       LONG background, ULONG flags, BOOL clip, BOOL opaque_runs, LxPmTextLine sink,
                       void *context)
 {
-    TRACE_NATIVE("WinDrawText(%u, %d, %p, %p, %d, %d, %u)", (uint)handle, (int)count, text, rect,
-                 (int)foreground, (int)background, (uint)flags);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || !rect || count < -1 || (!text && count))
         return 0;
     if (count == -1)
         count = (LONG)strlen(text);
+    TRACE_NATIVE("WinDrawText(%u, '%.*s', %d,%d-%d,%d, %#x, %#x, %#x)", (uint)handle, (int)count,
+                 text ? (const char *)text : "", (int)rect->xLeft, (int)rect->yBottom,
+                 (int)rect->xRight, (int)rect->yTop, (uint)foreground, (uint)background,
+                 (uint)flags);
     if (count > TEXT_MAX_LENGTH)
         return 0;
     LxHostFont *font = lx_pm_font(handle);
