@@ -80,6 +80,43 @@ void controlRepaint(Window *window)
     WinInvalidateRect(window->hwnd, NULL, FALSE);
 }
 
+/* A focused entry field or MLE blinks its caret every SV_CURSORRATE milliseconds, using
+   PM's TID_CURSOR timer. Typing or clicking shows the caret and restarts the blink. */
+static BOOL caret_message(Window *window, ULONG message, MPARAM first, MPARAM second)
+{
+    PmControl *c = window->control;
+    if (c->kind != PM_CLASS_ENTRYFIELD && c->kind != PM_CLASS_MLE)
+        return FALSE;
+    AnchorBlock *anchor = getAnchorBlockNoHAB();
+    if (!anchor)
+        return FALSE;
+    ULONG rate = (ULONG)WinQuerySysValue(HWND_DESKTOP, SV_CURSORRATE);
+    if (message == WM_TIMER && (uintptr_t)first == TID_CURSOR)
+    {
+        c->caret_hidden = !c->caret_hidden;
+        controlRepaint(window);
+        return TRUE;
+    }
+    if (message == WM_SETFOCUS)
+    {
+        c->caret_hidden = FALSE;
+        if ((uintptr_t)second && rate)
+            WinStartTimer(anchor->hab, window->hwnd, TID_CURSOR, rate);
+        else
+            WinStopTimer(anchor->hab, window->hwnd, TID_CURSOR);
+    }
+    else if ((message == WM_CHAR || message == WM_BUTTON1DOWN) &&
+             WinQueryFocus(HWND_DESKTOP) == window->hwnd)
+    {
+        if (c->caret_hidden)
+            controlRepaint(window);
+        c->caret_hidden = FALSE;
+        if (rate)
+            WinStartTimer(anchor->hab, window->hwnd, TID_CURSOR, rate);
+    }
+    return FALSE;
+}
+
 void controlNotify(Window *window, USHORT code)
 {
     if (window->owner)
@@ -408,7 +445,7 @@ static void paint(Window *window)
                   (window->h + metrics.ascent - metrics.descent) / 2, FALSE, FALSE, FALSE,
                   TEXT_INSET);
         free(hidden);
-        if (WinQueryFocus(HWND_DESKTOP) == window->hwnd && low == high)
+        if (WinQueryFocus(HWND_DESKTOP) == window->hwnd && low == high && !c->caret_hidden)
         {
             RECTL caret = {cursor, 2, cursor + 1, window->h - 2};
             WinFillRect(space, &caret, CLR_BLACK);
@@ -422,7 +459,7 @@ static void paint(Window *window)
         const char *text = window->text ? window->text : "";
         ULONG flags = (window->style & MLS_WORDWRAP) ? DT_WORDBREAK : 0;
         WinDrawText(space, -1, (PCH)text, &bounds, CLR_BLACK, CLR_WHITE, flags);
-        if (WinQueryFocus(HWND_DESKTOP) == window->hwnd && c->first == c->last)
+        if (WinQueryFocus(HWND_DESKTOP) == window->hwnd && c->first == c->last && !c->caret_hidden)
         {
             /* The caret goes on the last laid-out line that starts at or before the cursor. */
             MleCaret caret = {.cursor = c->last};
@@ -595,6 +632,8 @@ MRESULT controlProcedure(HWND handle, ULONG message, MPARAM first, MPARAM second
         paint(window);
         return 0;
     }
+    if (caret_message(window, message, first, second))
+        return 0;
     if (c->kind == PM_CLASS_MLE &&
         ((message >= MLM_SETTEXTLIMIT && message <= MLM_QUERYIMPORTEXPORT) || message == WM_CHAR ||
          message == WM_BUTTON1DOWN || message == WM_SETFOCUS))

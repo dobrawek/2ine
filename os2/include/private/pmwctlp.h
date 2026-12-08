@@ -48,6 +48,7 @@ typedef struct PmControl
     BOOL owns_image;
     LxHandleBorrow image_lease;
     BOOL pressed, changed, insert;
+    BOOL caret_hidden; /* the blink phase in which the text caret is not drawn */
     unsigned check, limit, first, last, view;
     LONG lower, upper, value;
     LONG item_height;
