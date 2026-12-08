@@ -460,8 +460,16 @@ static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags
         return FALSE;
     PmPointerImage *image = ((PmPointer *)borrow.resource)->image;
     BOOL result = image != NULL;
-    for (unsigned row = 0; result && row < image->height; row++)
-        for (unsigned column = 0; result && column < image->width; column++)
+    /* DP_MINI draws the icon at mini-icon size, SV_CXICON / 2, sampling the nearest pel. */
+    unsigned mini = (unsigned)WinQuerySysValue(HWND_DESKTOP, SV_CXICON) / 2;
+    unsigned width = image ? image->width : 0, height = image ? image->height : 0;
+    if ((flags & DP_MINI) && mini && width > mini)
+    {
+        height = height * mini / width;
+        width = mini;
+    }
+    for (unsigned row = 0; result && row < height; row++)
+        for (unsigned column = 0; result && column < width; column++)
         {
             if ((flags & DP_HALFTONED) && !((row + column) & 1))
                 continue;
@@ -474,7 +482,8 @@ static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags
             uint32 destination;
             if (!lx_pm_raster_read(space, (LONG)px, (LONG)py, 1, 1, &destination))
                 continue;
-            size_t at = (size_t)row * image->width + column;
+            size_t at = (size_t)(row * image->height / height) * image->width +
+                        column * image->width / width;
             uint32 pixel = (destination & (image->mask[at] ? 0xffffff : 0)) ^ image->pixels[at] ^
                            (flags & DP_INVERTED ? 0xffffff : 0);
             result = lx_pm_raster_write(space, (LONG)px, (LONG)py, 1, 1, &pixel);
@@ -490,7 +499,7 @@ BOOL lx_pm_pointer_draw(HPS space, LONG x, LONG y, HPOINTER handle)
 
 BOOL WinDrawPointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags)
 {
-    return !(flags & ~(ULONG)(DP_HALFTONED | DP_INVERTED)) &&
+    return !(flags & ~(ULONG)(DP_HALFTONED | DP_INVERTED | DP_MINI)) &&
            draw_pointer(space, x, y, handle, flags);
 }
 

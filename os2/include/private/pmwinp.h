@@ -77,6 +77,7 @@ typedef struct Window
     ULONG class_style;
     ULONG style;
     ULONG frame_flags;
+    HPOINTER icon; /* a frame's icon, from FCF_ICON or WM_SETICON */
     BOOL formatting_frame;
     BOOL flash;
     ULONG flash_phase, flash_count;

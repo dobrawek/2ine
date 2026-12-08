@@ -446,7 +446,8 @@ static void etch_corner(const Etch *e, LONG x, LONG y, LONG dx, LONG dy, LONG ar
     }
 }
 
-static void warp4_title_button(HPS ps, const RECTL *rect, USHORT id, BOOL pressed, BOOL restore)
+static void warp4_title_button(HPS ps, const RECTL *rect, USHORT id, BOOL pressed, BOOL restore,
+                               HPOINTER icon)
 {
     LONG pel = lx_pm_display_scale(1);
     Etch e = {ps, pel, pressed ? CLR_DARKGRAY : CLR_WHITE, pressed ? CLR_WHITE : CLR_DARKGRAY};
@@ -476,6 +477,13 @@ static void warp4_title_button(HPS ps, const RECTL *rect, USHORT id, BOOL presse
         etch_corner(&e, x + 11, y + 11, -1, -1, 4);
         etch_corner(&e, x + 2, y + 3, 1, 1, 4);
         etch_corner(&e, x + 11, y + 3, -1, 1, 4);
+    }
+    else if (icon)
+    {
+        /* Warp 4 shows the window's icon, at half size, as its system menu button. */
+        LONG side = WinQuerySysValue(HWND_DESKTOP, SV_CXICON) / 2;
+        WinDrawPointer(ps, (rect->xLeft + rect->xRight - side) / 2 + !!pressed,
+                       (rect->yBottom + rect->yTop - side) / 2 - !!pressed, icon, DP_MINI);
     }
     else
     {
@@ -521,7 +529,8 @@ static void menu_paint(Window *window)
         if (title_menu_item(window, item) && lxRuntimeFrameStyle() == LX_FRAME_WARP4)
         {
             warp4_title_button(ps, &rect, item->item.id, selected,
-                               window->parent && (window->parent->style & WS_MAXIMIZED));
+                               window->parent && (window->parent->style & WS_MAXIMIZED),
+                               window->parent ? window->parent->icon : 0);
             continue;
         }
         if (title_menu_item(window, item))

@@ -627,6 +627,8 @@ BOOL WinCreateFrameControls(HWND handle, PFRAMECDATA data, PSZ title)
         lx_handle_release(&resource_lease);
         return FALSE;
     }
+    if ((data->flCreateFlags & FCF_ICON) && !window->icon)
+        window->icon = WinLoadPointer(HWND_DESKTOP, resources, data->idResources);
     if (data->flCreateFlags & FCF_ACCELTABLE)
     {
         ULONG table = WinLoadAccelTable(anchor->hab, resources, data->idResources);

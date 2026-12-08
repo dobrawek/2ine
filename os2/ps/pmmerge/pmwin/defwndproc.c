@@ -71,8 +71,21 @@ MRESULT WinDefWindowProc(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
             }
             return 0;
         case WM_SETICON:
-            /* Null removes the application icon; non-null icon resources are unsupported. */
-            return (MRESULT)(uintptr_t)(mp1 == NULL);
+        case WM_QUERYICON:
+        {
+            /* A frame keeps its icon and shows it in its system menu button. */
+            AnchorBlock *anchor = getAnchorBlockNoHAB();
+            Window *win = anchor ? getWindowFromHWND(anchor, hwnd) : NULL;
+            if (!win || !isFrameWindow(win))
+                return msg == WM_SETICON ? (MRESULT)(uintptr_t)(mp1 == NULL) : 0;
+            if (msg == WM_QUERYICON)
+                return (MRESULT)(uintptr_t)win->icon;
+            win->icon = (HPOINTER)(uintptr_t)mp1;
+            HWND system = WinWindowFromID(hwnd, FID_SYSMENU);
+            if (system)
+                WinInvalidateRect(system, NULL, FALSE);
+            return (MRESULT)(uintptr_t)TRUE;
+        }
         case WM_CLOSE:
         {
             AnchorBlock *anchor = getAnchorBlockNoHAB();
