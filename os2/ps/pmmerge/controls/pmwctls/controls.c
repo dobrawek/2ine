@@ -6,6 +6,30 @@
 #include "os2/ps/common/pm_text.h"
 #include "os2/include/pmstddlg.h"
 
+/* Finds the MLE line holding a cursor offset, from the lines WinDrawText lays out. */
+typedef struct MleCaret
+{
+    LONG cursor, x, baseline, offset;
+    const char *base, *line;
+    BOOL found;
+} MleCaret;
+
+static void mle_caret_line(void *context, LONG x, LONG baseline, const char *text, LONG length)
+{
+    MleCaret *caret = context;
+    if (!caret->base)
+        caret->base = text; /* The first line starts at offset 0. */
+    LONG start = (LONG)(text - caret->base);
+    (void)length;
+    if (start > caret->cursor)
+        return;
+    caret->found = TRUE;
+    caret->x = x;
+    caret->baseline = baseline;
+    caret->line = text;
+    caret->offset = caret->cursor - start;
+}
+
 enum
 {
     /* RGB of text in a disabled control. */
@@ -396,8 +420,26 @@ static void paint(Window *window)
         RECTL bounds = {MLE_TEXT_INSET, MLE_TEXT_INSET, window->w - MLE_TEXT_INSET,
                         window->h - MLE_TEXT_INSET};
         WinFillRect(space, &bounds, CLR_WHITE);
-        WinDrawText(space, -1, window->text ? window->text : "", &bounds, CLR_BLACK, CLR_WHITE,
-                    (window->style & MLS_WORDWRAP) ? DT_WORDBREAK : 0);
+        const char *text = window->text ? window->text : "";
+        ULONG flags = (window->style & MLS_WORDWRAP) ? DT_WORDBREAK : 0;
+        WinDrawText(space, -1, (PCH)text, &bounds, CLR_BLACK, CLR_WHITE, flags);
+        if (WinQueryFocus(HWND_DESKTOP) == window->hwnd && c->first == c->last)
+        {
+            /* The caret goes on the last laid-out line that starts at or before the cursor. */
+            MleCaret caret = {.cursor = c->last};
+            lx_pm_draw_text_lines(space, -1, (PCH)text, &bounds, flags, mle_caret_line, &caret);
+            if (caret.found)
+            {
+                LxHostFont *font = lx_pm_font(space);
+                LONG x = caret.x;
+                for (LONG i = 0; i < caret.offset; i++)
+                    if (caret.line[i] != '\r')
+                        x += lx_host_font_advance(font, lx_pm_codepoint((uint8)caret.line[i]));
+                RECTL bar = {x, caret.baseline - metrics.descent, x + 1,
+                             caret.baseline + metrics.ascent};
+                WinFillRect(space, &bar, CLR_BLACK);
+            }
+        }
     }
     else if (c->kind == PM_CLASS_LISTBOX)
     {

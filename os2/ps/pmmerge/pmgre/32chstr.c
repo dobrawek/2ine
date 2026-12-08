@@ -197,7 +197,9 @@ static LONG draw_text(HPS handle, LONG count, PCH text, PRECTL rect, LONG foregr
     {
         if (!sink && (flags & DT_ERASERECT) && !WinFillRect(handle, rect, background))
             result = 0;
-        for (LONG line = 0; result && line < lines; line++)
+        /* A sink hears every line, including the one empty line of empty text, whose
+           count makes result 0. */
+        for (LONG line = 0; (result || sink) && line < lines; line++)
         {
             LONG x = rect->xLeft;
             if (flags & DT_CENTER)
