@@ -406,6 +406,12 @@ void lx_host_window_show(LxHostWindow *window)
     if (!SDL_ShowWindow(window->window) || !SDL_SyncWindow(window->window) ||
         !activateWindowSurface(window))
         return;
+    /* A canvas presented while hidden may not survive mapping: Wayland creates a popup's
+       surface anew on each show. Present it again once shown, twice in case the first
+       frame lands before the compositor's configure. */
+    window->dirty = 1;
+    if (window->resize_presents < 2)
+        window->resize_presents = 2;
     lx_desktop_visible(window->window, 1);
     if (!window->startup_checked)
     {
