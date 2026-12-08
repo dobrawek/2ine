@@ -632,6 +632,8 @@ static MRESULT OS2API font_dispatch(HWND handle, ULONG message, MPARAM first, MP
         w->standard_font = d;
         d->references++;
         d->window = handle;
+        /* As on OS/2, a custom dialog procedure finds the caller's FONTDLG here. */
+        WinSetWindowPtr(handle, QWL_USER, (PVOID)(uintptr_t)d->address);
         char *title = font_string(d->data.pszTitle);
         WinSetWindowText(handle, title ? title : "Font");
         free(title);
@@ -726,6 +728,12 @@ static PDLGTEMPLATE font_template(uint8 *bytes, size_t capacity)
         memcpy(bytes + offset, c->text, n + 1);
         offset += n + 1;
     }
+    /* The dialog frame's control data is its FCF_* flags, as in OS/2's own font dialog. */
+    if (offset + sizeof(ULONG) > capacity)
+        return NULL;
+    lx_guest_store_u32(bytes + offset, FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER);
+    items[0].offCtlData = (USHORT)offset;
+    offset += sizeof(ULONG);
     t->cbTemplate = offset;
     return t;
 }
