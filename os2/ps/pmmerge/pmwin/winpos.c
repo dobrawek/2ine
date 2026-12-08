@@ -349,7 +349,9 @@ BOOL WinSetWindowPos(HWND hwnd, HWND behind, LONG x, LONG y, LONG cx, LONG cy, U
         return FALSE;
     if (oldw != win->w || oldh != win->h)
         for (Window *child = win->children; child; child = child->sibling)
-            if (child->style & WS_MAXIMIZED)
+            /* A maximized document frame keeps filling its parent. WS_MAXIMIZED on any
+               other window is that control's own state: a custom control sizes itself. */
+            if ((child->style & WS_MAXIMIZED) && isFrameWindow(child))
                 WinSetWindowPos(child->hwnd, HWND_TOP, 0, 0, win->w, win->h,
                                 SWP_MOVE | SWP_SIZE | SWP_NOADJUST);
     win = getWindowFromHWND(anchor, hwnd);
@@ -427,9 +429,11 @@ BOOL WinSetParent(HWND handle, HWND parent_handle, BOOL redraw)
     LxHostWindow *drawable = parent->heavy.window;
     if (parent == &desktop_window)
     {
+        char *title = lx_pm_host_title(window->text);
         drawable = lx_host_window_create(
-            window->text, window->x, desktop_window.h - window->y - window->h,
+            title ? title : window->text, window->x, desktop_window.h - window->y - window->h,
             window->w > 0 ? window->w : 1, window->h > 0 ? window->h : 1, window);
+        free(title);
         if (!drawable)
             return FALSE;
     }

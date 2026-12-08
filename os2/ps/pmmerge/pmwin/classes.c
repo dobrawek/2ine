@@ -12,6 +12,22 @@
 #include "os2/include/private/pmwctlp.h"
 #include "os2/include/private/pmp.h"
 
+enum
+{
+    /* "#" and a 16-bit decimal atom. */
+    PM_CLASS_ATOM_NAME_BYTES = 8
+};
+
+static int pmIsClassAtom(uintptr_t name)
+{
+    return name >= WC_FRAME && name <= PM_INTEGER_ATOM_BASE + PM_LAST_PREDEFINED_CLASS;
+}
+
+static void pmClassAtomName(uintptr_t atom, char name[PM_CLASS_ATOM_NAME_BYTES])
+{
+    snprintf(name, PM_CLASS_ATOM_NAME_BYTES, "#%u", (unsigned)(atom - PM_INTEGER_ATOM_BASE));
+}
+
 WindowClass *findRegisteredClass(AnchorBlock *anchor, const char *classname)
 {
     const uintptr_t last_predefined = PM_INTEGER_ATOM_BASE + PM_LAST_PREDEFINED_CLASS;
@@ -99,8 +115,14 @@ WindowClass *findRegisteredClass(AnchorBlock *anchor, const char *classname)
             case WC_NOTEBOOK:
             case WC_CIRCULARSLIDER:
             default:
-                return NULL;
+                break;
         }
+        /* PMCTLS registers its classes under their predefined atoms. */
+        char atom_name[PM_CLASS_ATOM_NAME_BYTES];
+        pmClassAtomName(intclass, atom_name);
+        for (WindowClass *i = anchor->registered_classes; i; i = i->next)
+            if (strcmp(i->name, atom_name) == 0)
+                return i;
     }
     else
     {
@@ -118,6 +140,14 @@ WindowClass *findRegisteredClass(AnchorBlock *anchor, const char *classname)
 BOOL WinRegisterClass(HAB hab, PSZ pszClassName, PFNWP pfnWndProc, ULONG flStyle,
                       ULONG cbWindowData)
 {
+    /* An integer atom names a predefined class; PMCTLS registers WC_SLIDER and its
+       siblings this way. Keep it under its "#n" spelling. */
+    char atom_name[PM_CLASS_ATOM_NAME_BYTES];
+    if (pmIsClassAtom((uintptr_t)pszClassName))
+    {
+        pmClassAtomName((uintptr_t)pszClassName, atom_name);
+        pszClassName = atom_name;
+    }
     TRACE_NATIVE("WinRegisterClass(%u, '%s', %p, %u, %u)", (uint)hab, pszClassName, pfnWndProc,
                  (uint)flStyle, (uint)cbWindowData);
 

@@ -31,6 +31,8 @@ twoine_os2_dll(
     pmmerge/pmwin/codepages.c
     pmmerge/pmwin/windows.c
     pmmerge/pmwin/classes.c
+    pmmerge/pmwin/msp.c
+    pmmerge/pmwin/xxheap.c
     pmmerge/pmwin/defwndproc.c
     pmmerge/pmwin/frame_state.c
     pmmerge/pmwin/messages.c
@@ -57,6 +59,7 @@ twoine_os2_dll(
     pmmerge/pmwin/dialog_template.c
     pmmerge/pmwin/message_box.c
     pmmerge/controls/pmwctls/controls.c
+    pmmerge/controls/pmwctls/ctlcolor.c
     pmmerge/controls/pmwctls/listbox.c
     pmmerge/controls/pmwctls/static.c
     pmmerge/controls/pmwctls/buttons.c

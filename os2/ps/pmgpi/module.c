@@ -71,6 +71,27 @@ LONG GpiPolyLine(HPS hps, LONG count, PPOINTL points)
     return result;
 }
 
+/* Unconnected lines: each pair of points is one line, and the current position ends at
+   the last point. An odd trailing point is ignored. */
+LONG GpiPolyLineDisjoint(HPS hps, LONG count, PPOINTL points)
+{
+    TRACE_NATIVE("GpiPolyLineDisjoint(%u, %d, %p)", (uint)hps, (int)count, points);
+    if (!lx_pm_valid_ps(hps) || count < 0 || count > MAX_POLYLINE_POINTS || (count && !points))
+        return GPI_ERROR;
+    LONG result = GPI_OK;
+    for (LONG i = 0; i + 1 < count; i += 2)
+    {
+        if (!lx_pm_move(hps, &points[i]))
+            return GPI_ERROR;
+        LONG drawn = lx_pm_line(hps, &points[i + 1], 0);
+        if (!drawn)
+            return GPI_ERROR;
+        if (drawn == GPI_HITS)
+            result = GPI_HITS;
+    }
+    return result;
+}
+
 BOOL GpiMove(HPS hps, PPOINTL point)
 {
     TRACE_NATIVE("GpiMove(%u, %d,%d)", (uint)hps, point ? (int)point->x : 0,

@@ -408,6 +408,35 @@ BOOL WinShowCursor(HWND handle, BOOL show)
     return window && !show;
 }
 
+/* 2ine has no text cursor: controls paint their own carets. A window can create and
+   destroy one so that controls written for PM run, but nothing is drawn for it. */
+BOOL WinCreateCursor(HWND handle, LONG x, LONG y, LONG width, LONG height, ULONG flags, PRECTL clip)
+{
+    TRACE_NATIVE("WinCreateCursor(%u, %d, %d, %d, %d, %#x, %p)", (uint)handle, (int)x, (int)y,
+                 (int)width, (int)height, (uint)flags, clip);
+    AnchorBlock *anchor = getAnchorBlockNoHAB();
+    return anchor && getWindowFromHWND(anchor, handle);
+}
+
+BOOL WinDestroyCursor(HWND handle)
+{
+    TRACE_NATIVE("WinDestroyCursor(%u)", (uint)handle);
+    AnchorBlock *anchor = getAnchorBlockNoHAB();
+    return anchor && getWindowFromHWND(anchor, handle);
+}
+
+/* PM gives a pointer to another process so it outlives its creator. A 2ine pointer
+   belongs to its PM instance, so only the handle is checked. */
+BOOL WinSetPointerOwner(HPOINTER pointer, ULONG owner, BOOL destroy)
+{
+    TRACE_NATIVE("WinSetPointerOwner(%u, %u, %u)", (uint)pointer, (uint)owner, (uint)destroy);
+    LxHandleBorrow borrow = {0};
+    if (!lx_handle_borrow(pointer, LX_HANDLE_PM_POINTER, &borrow))
+        return FALSE;
+    lx_handle_release(&borrow);
+    return TRUE;
+}
+
 BOOL lx_pm_pointer_dimensions(HPOINTER handle, LONG *width, LONG *height)
 {
     LxHandleBorrow borrow = {0};

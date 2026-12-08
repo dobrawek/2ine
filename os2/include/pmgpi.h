@@ -324,6 +324,7 @@ extern "C"
                                       LONG rop, ULONG options);
 
     OS2EXPORT BOOL OS2API GpiSetBitmapId(HPS ps, ULONG bitmap, LONG id);
+    OS2EXPORT BOOL OS2API GpiSetBitmapOwner(HPS ps, ULONG bitmap, ULONG owner);
 
     OS2EXPORT ULONG OS2API GpiQueryBitmapHandle(HPS ps, LONG id);
 
@@ -563,6 +564,7 @@ extern "C"
     OS2EXPORT LONG OS2API GpiQueryBackColor(HPS ps);
 
     OS2EXPORT BOOL OS2API GpiSetLineType(HPS ps, LONG type);
+    OS2EXPORT BOOL OS2API GpiSetLineWidth(HPS ps, LONG width);
 
     OS2EXPORT LONG OS2API GpiQueryLineType(HPS ps);
 
@@ -601,6 +603,7 @@ extern "C"
                                  LONG vertical);
 
     OS2EXPORT LONG OS2API GpiPolyLine(HPS ps, LONG count, PPOINTL points);
+    OS2EXPORT LONG OS2API GpiPolyLineDisjoint(HPS ps, LONG count, PPOINTL points);
 
     OS2EXPORT LONG OS2API GpiLine(HPS hps, PPOINTL point);
 

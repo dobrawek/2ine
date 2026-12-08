@@ -4,6 +4,7 @@
 LIBRARY PMMERGE
 
 EXPORTS
+    GpiLoadBitmap = PMGPI.399 @5047
     Gre32Entry3               @5050
     Gre32Entry5               @5052
     PrfCloseProfile           @5077
@@ -32,6 +33,7 @@ EXPORTS
     WinCpTranslateString      @5129
     WinCreateAccelTable       @5130
     WinCreateAtomTable        @5131
+    WinCreateCursor           @5132
     WinCreateDlg              @5133
     WinCreateFrameControls    @5134
     WinCreateMenu             @5135
@@ -46,6 +48,7 @@ EXPORTS
     WinDeleteLibrary          @5149
     WinDestroyAccelTable      @5151
     WinDestroyAtomTable       @5152
+    WinDestroyCursor          @5153
     WinDestroyMsgQueue        @5154
     WinDestroyPointer         @5155
     WinDestroyWindow          @5156
@@ -69,6 +72,7 @@ EXPORTS
     WinFlashWindow            @5178
     WinFocusChange            @5179
     WinFreeErrorInfo          @5180
+    WinGetClipPS              @5181
     WinGetCurrentTime         @5182
     WinGetErrorInfo           @5185
     WinGetKeyState            @5188
@@ -83,6 +87,7 @@ EXPORTS
     WinGetSysBitmap           @5197
     WinInflateRect            @5200
     WinInitialize             @5201
+    WinInSendMsg              @5202
     WinIntersectRect          @5203
     WinInvalidateRect         @5204
     WinInvalidateRegion       @5205
@@ -116,6 +121,7 @@ EXPORTS
     WinQueryAccelTable        @5249
     WinQueryActiveWindow      @5251
     WinQueryAnchorBlock       @5252
+    WinQueryAtomLength        @5253
     WinQueryAtomName          @5254
     WinQueryCapture           @5256
     WinQueryClassInfo         @5257
@@ -183,6 +189,7 @@ EXPORTS
     WinSetOwner               @5357
     WinSetParent              @5359
     WinSetPointer             @5360
+    WinSetPointerOwner        @5361
     WinSetPointerPos          @5362
     WinSetPresParam           @5363
     WinSetRect                @5364
@@ -217,4 +224,13 @@ EXPORTS
     WinWindowFromDC           @5413
     WinWindowFromID           @5414
     WinWindowFromPoint        @5415
+    WinMspAlloc               @5418
+    WinMspInit                @5420
+    WinXXAllocMem             @5424
+    WinXXCreateHeap           @5425
+    WinXXDestroyHeap          @5426
+    WinXXFreeMem              @5427
+    WinXXReallocMem           @5429
+    CtlQueryColor             @5472
+    WinXXCreateHeap2          @5475
     WinQueryCpType            @5480

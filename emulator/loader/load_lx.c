@@ -834,10 +834,17 @@ LxModule *loadLxModule(const char *fname, const uint8 *origexe, uint8 *exe, uint
     {
         GProcessState.main_module = retval;
         GProcessState.pib.module = retval->handle;
+        /* pib_ultype is the program's session type. The LX application-type field has
+           the same values for a windowable VIO (2) and a PM (3) program; anything else
+           runs full screen (0). Libraries read it in their initialisation routines. */
+        const uint32 application_type = (lx->module_flags >> 8) & 7;
+        GProcessState.pib.type =
+            application_type == 2 || application_type == 3 ? application_type : 0;
         if (GProcessState.guest_pib)
         {
             LxGuestPib *pib = lx_execution_mapping_host(GProcessState.guest_pib);
             lx_guest_store_u32(&pib->module, retval->handle);
+            lx_guest_store_u32(&pib->type, GProcessState.pib.type);
         }
     }
 

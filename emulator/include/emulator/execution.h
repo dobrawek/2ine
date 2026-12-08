@@ -15,7 +15,10 @@ typedef uint32_t (*LxExecutionApi16)(uint8_t *arguments);
 typedef enum LxExecutionAbi32
 {
     LX_ABI_STACK32 = 1,
-    LX_ABI_EAX32 = 2
+    LX_ABI_EAX32 = 2,
+    /* IBM _Optlink with up to three integer arguments, in EAX, EDX and ECX. The
+       callback receives them as consecutive words in that order. */
+    LX_ABI_OPTLINK32 = 3
 } LxExecutionAbi32;
 
 typedef struct LxExecutionApi32

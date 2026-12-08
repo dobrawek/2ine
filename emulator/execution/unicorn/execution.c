@@ -702,7 +702,9 @@ static uint32_t invoke(LxCpuRegisters registers, int preserve)
         const uint32_t sp =
             (registers.ss & X86_SELECTOR_LDT) ? (registers.esp & 0xffff) : registers.esp;
         uint32_t stack_base = (registers.ss & X86_SELECTOR_LDT) ? s->selectors[ss_index].base : 0;
-        const uint32_t stack_arguments = b->convention == LX_ABI_EAX32 ? 0 : b->argument_bytes;
+        const int register_arguments =
+            b->convention == LX_ABI_EAX32 || b->convention == LX_ABI_OPTLINK32;
+        const uint32_t stack_arguments = register_arguments ? 0 : b->argument_bytes;
         if ((registers.ss & X86_SELECTOR_LDT) &&
             (!s->selectors[ss_index].selector ||
              (uint64_t)sp + RETURN_ADDRESS_BYTES + stack_arguments >
@@ -711,18 +713,21 @@ static uint32_t invoke(LxCpuRegisters registers, int preserve)
         const uint64_t frame_address = (uint64_t)stack_base + sp + RETURN_ADDRESS_BYTES;
         if (frame_address + stack_arguments > GUEST_ADDRESS_LIMIT)
             failure("API frame address overflows");
-        uint8_t eax_frame[4];
+        /* EAX, EDX, ECX: the _Optlink register order; EAX alone for LX_ABI_EAX32. */
+        uint8_t eax_frame[12];
         lx_guest_store_u32(eax_frame, registers.eax);
+        lx_guest_store_u32(eax_frame + 4, registers.edx);
+        lx_guest_store_u32(eax_frame + 8, registers.ecx);
         LxGuestBorrow *arguments = &frame->arguments;
         uint8_t *args = eax_frame;
-        if (b->convention != LX_ABI_EAX32)
+        if (!register_arguments)
         {
             if (!lx_execution_borrow(s->execution, (uint32_t)frame_address, b->argument_bytes,
                                      LX_GUEST_READ, arguments))
                 failure(lx_execution_error(s->execution));
             args = arguments->host;
         }
-        frame->api_arguments = b->convention == LX_ABI_EAX32 ? 0 : (uint32_t)frame_address;
+        frame->api_arguments = register_arguments ? 0 : (uint32_t)frame_address;
         frame->api_registers = &registers;
         lx_host_thread_test_cancel();
         registers.eax = b->callback(args);

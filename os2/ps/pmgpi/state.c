@@ -109,6 +109,15 @@ BOOL GpiSetLineType(HPS handle, LONG type)
     return TRUE;
 }
 
+/* The cosmetic line width is a multiplier of the device's normal line. 2ine draws
+   cosmetic lines one pixel wide, so only the default and normal widths are honoured;
+   others are accepted and drawn as normal. */
+BOOL GpiSetLineWidth(HPS handle, LONG width)
+{
+    TRACE_NATIVE("GpiSetLineWidth(%u, %#x)", (uint)handle, (uint)width);
+    return lx_pm_font_space(handle) != NULL && width >= 0;
+}
+
 LONG GpiQueryLineType(HPS handle)
 {
     PresentationSpace *ps = lx_pm_font_space(handle);

@@ -701,6 +701,7 @@ extern "C"
     OS2EXPORT BOOL OS2API WinSetWindowPtr(HWND window, LONG index, PVOID value);
 
     OS2EXPORT HPS OS2API WinGetPS(HWND window);
+    OS2EXPORT HPS OS2API WinGetClipPS(HWND window, HWND clip, ULONG flags);
 
     OS2EXPORT HPS OS2API WinGetScreenPS(HWND desktop);
 
@@ -1960,6 +1961,10 @@ extern "C"
     /* INCL_WINCURSORS */
 
     OS2EXPORT BOOL OS2API WinShowCursor(HWND window, BOOL show);
+    OS2EXPORT BOOL OS2API WinCreateCursor(HWND window, LONG x, LONG y, LONG width, LONG height,
+                                          ULONG flags, PRECTL clip);
+    OS2EXPORT BOOL OS2API WinDestroyCursor(HWND window);
+    OS2EXPORT BOOL OS2API WinSetPointerOwner(HPOINTER pointer, ULONG owner, BOOL destroy);
 
     /* INCL_WINPOINTERS */
 
@@ -2166,6 +2171,8 @@ extern "C"
     OS2EXPORT ULONG OS2API WinDeleteAtom(ULONG table, ULONG atom);
 
     OS2EXPORT ULONG OS2API WinQueryAtomName(ULONG a0, ULONG a1, PSZ a2, ULONG a3);
+    OS2EXPORT ULONG OS2API WinQueryAtomLength(ULONG table, ULONG atom);
+    OS2EXPORT BOOL OS2API WinInSendMsg(HAB hab);
 
     /* INCL_WINERRORS */
 
