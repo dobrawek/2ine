@@ -182,6 +182,18 @@ const char *messageName(const ULONG msg)
 
 LX_HOST_THREAD_LOCAL PaintScope *ActivePaint;
 
+/* Calls a window procedure, in the guest when it is guest code. */
+MRESULT callWindowProcedure(Window *win, PFNWP procedure, ULONG msg, MPARAM mp1, MPARAM mp2)
+{
+    if (GProcessState.execution && (uintptr_t)procedure <= UINT32_MAX &&
+        lx_execution_memory(GProcessState.execution, (uint32_t)(uintptr_t)procedure, 1,
+                            LX_GUEST_EXECUTE))
+        return (MRESULT)(uintptr_t)lx_execution_callback32_4(
+            GProcessState.execution, (uint32_t)(uintptr_t)procedure, win->hwnd, msg,
+            (uint32_t)(uintptr_t)mp1, (uint32_t)(uintptr_t)mp2);
+    return procedure(win->hwnd, msg, mp1, mp2);
+}
+
 MRESULT sendMessage(Window *win, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
     PFNWP winproc = win->window_proc;
@@ -199,15 +211,7 @@ MRESULT sendMessage(Window *win, ULONG msg, MPARAM mp1, MPARAM mp2)
         anchor->paint_depth++;
         ActivePaint = &scope;
     }
-    MRESULT result;
-    if (GProcessState.execution && (uintptr_t)winproc <= UINT32_MAX &&
-        lx_execution_memory(GProcessState.execution, (uint32_t)(uintptr_t)winproc, 1,
-                            LX_GUEST_EXECUTE))
-        result = (MRESULT)(uintptr_t)lx_execution_callback32_4(
-            GProcessState.execution, (uint32_t)(uintptr_t)winproc, win->hwnd, msg,
-            (uint32_t)(uintptr_t)mp1, (uint32_t)(uintptr_t)mp2);
-    else
-        result = winproc(win->hwnd, msg, mp1, mp2);
+    MRESULT result = callWindowProcedure(win, winproc, msg, mp1, mp2);
     if (msg == WM_PAINT)
     {
         ActivePaint = scope.previous;

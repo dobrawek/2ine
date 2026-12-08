@@ -405,8 +405,27 @@ HWND WinCreateDlg(HWND parent, HWND owner, PFNWP procedure, PDLGTEMPLATE data, P
                 : 0;
 }
 
+/* The window whose class procedure WinDefDlgProc is running, so that a class procedure
+   that itself calls WinDefDlgProc does not come back to itself. */
+static LX_HOST_THREAD_LOCAL HWND ForwardingToClass;
+
 MRESULT WinDefDlgProc(HWND window, ULONG message, MPARAM first, MPARAM second)
 {
+    /* PM passes what a dialog procedure leaves to the procedure of the window's class. For a
+       dialog that is the frame's, which the code below stands in for. A control subclassed
+       with a procedure that ends in WinDefDlgProc, as the System Editor does with its title
+       bar, menu and editor, gets its own class's behaviour. */
+    AnchorBlock *anchor = getAnchorBlockNoHAB();
+    Window *w = anchor ? getWindowFromHWND(anchor, window) : NULL;
+    if (w && !w->dialog && !isFrameWindow(w) && w->class_proc && w->class_proc != w->window_proc &&
+        w->class_proc != WinDefDlgProc && ForwardingToClass != window)
+    {
+        HWND outer = ForwardingToClass;
+        ForwardingToClass = window;
+        MRESULT result = callWindowProcedure(w, w->class_proc, message, first, second);
+        ForwardingToClass = outer;
+        return result;
+    }
     if (message == WM_CLOSE || message == WM_COMMAND)
     {
         WinDismissDlg(window, message == WM_CLOSE ? DID_CANCEL : (USHORT)(uintptr_t)first);

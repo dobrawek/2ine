@@ -53,6 +53,7 @@ typedef struct PmPresentationParameter
 typedef struct Window
 {
     PFNWP window_proc;
+    PFNWP class_proc; /* the class's procedure when the window was created; subclassing keeps it */
     HeavyWeightWindow heavy;
     struct Window *parent;
     struct Window *children;
@@ -225,6 +226,8 @@ LX_PRIVATE ULONG currentSystemTicks(void);
 LX_PRIVATE PFNWP defaultGuestWindowProc(void);
 LX_PRIVATE PFNWP defaultGuestDialogProc(void);
 LX_PRIVATE MRESULT sendMessage(Window *win, ULONG msg, MPARAM mp1, MPARAM mp2);
+LX_PRIVATE MRESULT callWindowProcedure(Window *win, PFNWP procedure, ULONG msg, MPARAM mp1,
+                                       MPARAM mp2);
 LX_PRIVATE BOOL destroyMessageQueue(AnchorBlock *anchor);
 LX_PRIVATE void destroyWindow(AnchorBlock *anchor, Window *win);
 LX_PRIVATE void destroyPresentationSpace(AnchorBlock *anchor, PresentationSpace *ps);

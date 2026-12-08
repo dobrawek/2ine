@@ -283,7 +283,7 @@ HWND WinCreateWindow(HWND hwndParent, PSZ pszClass, PSZ pszName, ULONG flStyle, 
     win->data = data;
     win->text = text;
     win->data_len = winclass->data_len;
-    win->window_proc = winclass->window_proc;
+    win->window_proc = win->class_proc = winclass->window_proc;
     win->class_style = winclass->style;
     win->style = flStyle;
     win->id = id;
