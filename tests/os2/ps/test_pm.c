@@ -107,7 +107,9 @@ static void pointer_contracts(HPS ps)
     CHECK(lx_pm_raster_read(ps, 1, 1, 1, 1, &pixel) && pixel == 0);
     CHECK(lx_pm_raster_read(ps, 2, 1, 1, 1, &pixel) && pixel == 0xff0000);
     CHECK(lx_pm_raster_read(ps, 1, 2, 1, 1, &pixel) && pixel == 0xffffff);
-    CHECK(!WinDrawPointer(ps, 1, 1, pointer, DP_MINI));
+    /* DP_MINI draws at mini-icon size; undefined flags are refused. */
+    CHECK(WinDrawPointer(ps, 1, 1, pointer, DP_MINI));
+    CHECK(!WinDrawPointer(ps, 1, 1, pointer, 0x8));
     CHECK(WinDestroyPointer(pointer) && !WinDestroyPointer(pointer));
     icon_size = 30;
     CHECK(!WinLoadPointer(HWND_DESKTOP, 0, 1) && icon_releases == 2);
