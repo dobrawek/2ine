@@ -101,6 +101,20 @@ APIRET doDosOpen(PSZ name, PHFILE output, PULONG action, LONGLONG size, ULONG at
             lx_host_path_remove(path, 0);
         }
     }
+    /* OS/2 reports a missing file that the caller did not ask to create as ERROR_OPEN_FAILED,
+       not ERROR_FILE_NOT_FOUND; the System Editor takes that code to start a new file of that
+       name. A missing directory on the way keeps ERROR_FILE_NOT_FOUND. */
+    BOOL open_failed = FALSE;
+    if (!file && error == LX_HOST_FS_MISSING && missing == OPEN_ACTION_FAIL_IF_NEW)
+    {
+        char *slash = strrchr(path, '/');
+        LxHostFileInfo parent;
+        if (slash)
+            *slash = 0;
+        open_failed = !slash || !*path ||
+                      (lx_host_path_info(path, &parent) == LX_HOST_FS_OK &&
+                       parent.kind == LX_HOST_FILE_DIRECTORY);
+    }
     free(path);
     if (file)
     {
@@ -124,7 +138,8 @@ APIRET doDosOpen(PSZ name, PHFILE output, PULONG action, LONGLONG size, ULONG at
     }
     HFileInfo info;
     result = file ? (initFileInfo(file, &info, open_mode) ? NO_ERROR : ERROR_NOT_ENOUGH_MEMORY)
-                  : fileError(error);
+             : open_failed ? ERROR_OPEN_FAILED
+                           : fileError(error);
     grabLock(&GMutexDosCalls);
     if (result)
         memset(&HFiles[id], 0, sizeof HFiles[id]);
