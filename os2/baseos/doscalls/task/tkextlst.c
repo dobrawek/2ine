@@ -64,7 +64,10 @@ void lx_doscalls_observe_thread_exit(void (*observer)(ULONG code))
 VOID DosExit_implementation(ULONG action, ULONG exitcode)
 {
 
-    if (action == EXIT_THREAD)
+    /* When thread 1 ends, OS/2 ends its process: the System Editor leaves its message loop
+       with DosExit(EXIT_THREAD, 0) and expects that. */
+    const BOOL first_thread = LX_GETTIB() && ((PTIB2)LX_GETTIB2())->tib2_ultid == 1;
+    if (action == EXIT_THREAD && !first_thread)
     {
         void (*observer)(ULONG) = __atomic_load_n(&threadExitObserver, __ATOMIC_ACQUIRE);
         if (observer)
