@@ -26,6 +26,9 @@ struct LxHostWindow
        not asked for another one. */
     int host_width, host_height;
     int dirty;
+    /* Presents still owed after a size change: the first frame can reach a GL drawable that
+       still has the old size, which shows a corner of the picture until the next one. */
+    int resize_presents;
     int fullscreen;
     int startup_checked;
     int suppress_enter;

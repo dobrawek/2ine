@@ -194,13 +194,12 @@ LxHostWindow *lx_host_window_create_owned(LxHostWindow *owner, const char *title
     window->y = y;
     window->width = width;
     window->height = height;
-    window->window =
-        window->owner
-            ? SDL_CreatePopupWindow(window->owner->window, x - window->owner->x,
-                                    y - window->owner->y, width, height,
-                                    SDL_WINDOW_HIDDEN | SDL_WINDOW_POPUP_MENU)
-            : SDL_CreateWindow(title ? title : "", width, height,
-                               SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
+    window->window = window->owner
+                         ? SDL_CreatePopupWindow(window->owner->window, x - window->owner->x,
+                                                 y - window->owner->y, width, height,
+                                                 SDL_WINDOW_HIDDEN | SDL_WINDOW_POPUP_MENU)
+                         : SDL_CreateWindow(title ? title : "", width, height,
+                                            SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
     if (!window->window)
         goto failed;
     if (!SDL_SetPointerProperty(SDL_GetWindowProperties(window->window), LX_SDL_WINDOW_PROPERTY,
@@ -351,6 +350,7 @@ int lx_host_window_position(LxHostWindow *window, int x, int y, int width, int h
         SDL_DestroyTexture(window->texture);
         window->texture = texture;
         window->dirty = 1;
+        window->resize_presents = 2;
         window->width = width;
         window->height = height;
     }

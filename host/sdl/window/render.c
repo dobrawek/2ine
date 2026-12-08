@@ -67,7 +67,11 @@ int lx_host_window_present(LxHostWindow *window)
              SDL_RenderPresent(window->renderer);
     int restored = SDL_SetRenderTarget(window->renderer, window->texture);
     if (ok && restored)
-        window->dirty = 0;
+    {
+        if (window->resize_presents)
+            window->resize_presents--;
+        window->dirty = window->resize_presents != 0;
+    }
     return restored && ok;
 }
 
