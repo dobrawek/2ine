@@ -16,11 +16,47 @@ enum
     MAX_STRING_CHARS = 65536
 };
 
+/* Moves a string's start so that the given point is where the text alignment puts it:
+   the left end, centre or right end of the string, and its baseline, top, half-height or
+   bottom. `advances` replaces the font's own advances when not NULL. */
+static BOOL aligned_start(PresentationSpace *ps, LxHostFont *font, const LxHostFontMetrics *metrics,
+                          LONG count, PCH text, PLONG advances, POINTL *point)
+{
+    if (ps->text_horizontal == TA_CENTER || ps->text_horizontal == TA_RIGHT)
+    {
+        int64_t width = 0;
+        for (LONG i = 0; i < count; i++)
+        {
+            LONG step = advances ? advances[i]
+                                 : lx_host_font_advance(font, lx_pm_codepoint((uint8)text[i]));
+            width += (step > 0 ? step : 0) + lx_pm_char_extra(ps);
+        }
+        int64_t x = point->x - (ps->text_horizontal == TA_CENTER ? width / 2 : width);
+        if (x < INT32_MIN || x > INT32_MAX)
+            return FALSE;
+        point->x = (LONG)x;
+    }
+    int64_t y = point->y;
+    if (ps->text_vertical == TA_TOP)
+        y -= metrics->ascent;
+    else if (ps->text_vertical == TA_HALF)
+        y -= (metrics->ascent - metrics->descent) / 2;
+    else if (ps->text_vertical == TA_BOTTOM)
+        y += metrics->descent;
+    if (y < INT32_MIN || y > INT32_MAX)
+        return FALSE;
+    point->y = (LONG)y;
+    return TRUE;
+}
+
 LONG GpiCharStringPosAt(HPS handle, PPOINTL start, PRECTL rect, ULONG flags, LONG count, PCH text,
                         PLONG advances)
 {
-    TRACE_NATIVE("GpiCharStringPosAt(%u, %p, %p, %u, %d, %p, %p)", (uint)handle, start, rect,
-                 (uint)flags, (int)count, text, advances);
+    TRACE_NATIVE("GpiCharStringPosAt(%u, %d,%d, %d,%d-%d,%d, %#x, %d, '%.*s', %p)", (uint)handle,
+                 start ? (int)start->x : 0, start ? (int)start->y : 0, rect ? (int)rect->xLeft : 0,
+                 rect ? (int)rect->yBottom : 0, rect ? (int)rect->xRight : 0,
+                 rect ? (int)rect->yTop : 0, (uint)flags, (int)count,
+                 text && count > 0 ? (int)count : 0, text ? (const char *)text : "", advances);
     PresentationSpace *ps = lx_pm_font_space(handle);
     if (!ps || !start || count < 0 || count > MAX_STRING_CHARS || (count && !text) ||
         (flags &
@@ -34,6 +70,10 @@ LONG GpiCharStringPosAt(HPS handle, PPOINTL start, PRECTL rect, ULONG flags, LON
         return GPI_ERROR;
     const unsigned chars = GPI_PRIM_INDEX(PRIM_CHAR);
     POINTL saved = ps->position, point = *start;
+    if (!aligned_start(ps, font, &metrics, count, text, (flags & CHS_VECTOR) ? advances : NULL,
+                       &point))
+        return GPI_ERROR;
+    const POINTL first = point;
     if ((flags & CHS_OPAQUE) && !WinFillRect(handle, rect, ps->primitive_back[chars]))
         return GPI_ERROR;
     for (LONG i = 0; i < count; i++)
@@ -67,16 +107,16 @@ LONG GpiCharStringPosAt(HPS handle, PPOINTL start, PRECTL rect, ULONG flags, LON
     {
         if (flags & CHS_UNDERSCORE)
         {
-            LONG y = start->y + metrics.underline_position;
-            RECTL line = {start->x, y, point.x,
+            LONG y = first.y + metrics.underline_position;
+            RECTL line = {first.x, y, point.x,
                           y + (metrics.underline_size > 0 ? metrics.underline_size : 1)};
             if (!WinFillRect(handle, &line, ps->primitive_color[chars]))
                 return GPI_ERROR;
         }
         if (flags & CHS_STRIKEOUT)
         {
-            LONG y = start->y + metrics.strikeout_position;
-            RECTL line = {start->x, y, point.x,
+            LONG y = first.y + metrics.strikeout_position;
+            RECTL line = {first.x, y, point.x,
                           y + (metrics.strikeout_size > 0 ? metrics.strikeout_size : 1)};
             if (!WinFillRect(handle, &line, ps->primitive_color[chars]))
                 return GPI_ERROR;
@@ -98,11 +138,20 @@ LONG GpiCharStringAt(HPS handle, PPOINTL point, LONG count, PCH text)
     TRACE_NATIVE("GpiCharStringAt(%u, %d,%d, %d, '%.*s')", (uint)handle, point ? (int)point->x : 0,
                  point ? (int)point->y : 0, (int)count, text && count > 0 ? (int)count : 0,
                  text ? (const char *)text : "");
-    TRACE_NATIVE("GpiCharStringAt(%u, %p, %d, %p)", (uint)handle, point, (int)count, text);
     PresentationSpace *ps = lx_pm_font_space(handle);
-    return ps ? lx_pm_text(handle, point, count, text,
-                           ps->primitive_color[GPI_PRIM_INDEX(PRIM_CHAR)], NULL)
-              : GPI_ERROR;
+    if (!ps || !point || count < 0 || (count && !text))
+        return GPI_ERROR;
+    POINTL first = *point;
+    if (ps->text_horizontal > TA_LEFT || ps->text_vertical > TA_NORMAL_VERT)
+    {
+        LxHostFont *font = lx_pm_font(handle);
+        LxHostFontMetrics metrics;
+        if (!lx_host_font_metrics(font, &metrics) ||
+            !aligned_start(ps, font, &metrics, count, text, NULL, &first))
+            return GPI_ERROR;
+    }
+    return lx_pm_text(handle, &first, count, text, ps->primitive_color[GPI_PRIM_INDEX(PRIM_CHAR)],
+                      NULL);
 }
 
 LONG GpiCharString(HPS handle, LONG count, PCH text)
@@ -178,13 +227,9 @@ LONG GpiQueryCharDirection(HPS handle)
 BOOL GpiSetTextAlignment(HPS handle, LONG horizontal, LONG vertical)
 {
     PresentationSpace *ps = lx_pm_font_space(handle);
-    /* Default/normal/left/standard horizontal and baseline vertical modes
-       share the renderer's left-to-right baseline origin. */
-    if (!ps ||
-        (horizontal != 0 && horizontal != TA_NORMAL_HORIZ && horizontal != TA_LEFT &&
-         horizontal != TA_STANDARD_HORIZ) ||
-        (vertical != 0 && vertical != TA_NORMAL_VERT && vertical != TA_BASE &&
-         vertical != TA_STANDARD_VERT))
+    if (!ps || horizontal < 0 || (horizontal > TA_RIGHT && horizontal != TA_STANDARD_HORIZ) ||
+        (vertical != 0 && vertical != TA_NORMAL_VERT && vertical != TA_TOP && vertical != TA_HALF &&
+         vertical != TA_BASE && vertical != TA_BOTTOM && vertical != TA_STANDARD_VERT))
         return FALSE;
     ps->text_horizontal = horizontal;
     ps->text_vertical = vertical;
