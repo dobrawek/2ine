@@ -82,6 +82,8 @@ BOOL initializeCombo(Window *window);
 BOOL initializeScrollbar(Window *window, MPARAM data);
 MRESULT scrollbarMessage(Window *window, ULONG message, MPARAM first, MPARAM second);
 void controlTextChanged(Window *window);
+/* Window text as UTF-8 for the host; the caller frees it. NULL if not convertible. */
+char *lx_pm_host_title(const char *text);
 MRESULT listMessage(Window *window, ULONG message, MPARAM first, MPARAM second);
 BOOL staticIsFrame(const Window *window);
 void paintStaticShape(Window *window, HPS space);

@@ -429,9 +429,11 @@ BOOL WinSetParent(HWND handle, HWND parent_handle, BOOL redraw)
     LxHostWindow *drawable = parent->heavy.window;
     if (parent == &desktop_window)
     {
+        char *title = lx_pm_host_title(window->text);
         drawable = lx_host_window_create(
-            window->text, window->x, desktop_window.h - window->y - window->h,
+            title ? title : window->text, window->x, desktop_window.h - window->y - window->h,
             window->w > 0 ? window->w : 1, window->h > 0 ? window->h : 1, window);
+        free(title);
         if (!drawable)
             return FALSE;
     }

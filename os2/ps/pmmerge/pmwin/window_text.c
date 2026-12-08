@@ -1,6 +1,37 @@
 /* Public domain. No rights reserved. Wholly AI-authored. */
 /* Window text is owned by its window; queries exclude the terminating NUL. */
 #include "os2/include/private/pmwctlp.h"
+#include "host/clipboard.h"
+
+enum
+{
+    DEFAULT_CODEPAGE = 437
+};
+
+/* Window text is in the queue's code page; the host takes UTF-8. The result is the
+   caller's to free, or NULL when the text cannot be converted. */
+char *lx_pm_host_title(const char *text)
+{
+    if (!text)
+        return NULL;
+    AnchorBlock *anchor = getAnchorBlockNoHAB();
+    ULONG codepage = anchor ? anchor->message_queue.codepage : 0;
+    if (!codepage)
+        codepage =
+            GProcessState.process_codepage ? GProcessState.process_codepage : DEFAULT_CODEPAGE;
+    size_t size = 0;
+    void *utf8 = lx_host_clipboard_text_utf8(codepage, text, strlen(text), &size);
+    if (!utf8)
+        return NULL;
+    char *title = malloc(size + 1);
+    if (title)
+    {
+        memcpy(title, utf8, size);
+        title[size] = 0;
+    }
+    free(utf8);
+    return title;
+}
 
 BOOL WinSetWindowText(HWND handle, PSZ text)
 {
@@ -14,7 +45,11 @@ BOOL WinSetWindowText(HWND handle, PSZ text)
     free(window->text);
     window->text = copy;
     if (window->parent == &desktop_window)
-        lx_host_window_title(window->heavy.window, copy);
+    {
+        char *title = lx_pm_host_title(copy);
+        lx_host_window_title(window->heavy.window, title ? title : copy);
+        free(title);
+    }
     HWND title = isFrameWindow(window) ? WinWindowFromID(handle, FID_TITLEBAR) : 0;
     if (title)
         WinSetWindowText(title, copy);
