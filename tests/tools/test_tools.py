@@ -339,7 +339,13 @@ OS2EXPORT PVOID *OS2API Pointer(VOID);
         self.assertIn("#if TWOINE_PORTABLE_LOADER\nLX_NATIVE_MODULE_32BIT_API(Read)", output)
 
     def test_rejects_bad_wire_abi(self) -> None:
-        for values in [(3, 0, "LX_ABI_STACK32"), (8, 0, "LX_ABI_EAX32"), (4, 8, "LX_ABI_STACK32")]:
+        for values in [
+            (3, 0, "LX_ABI_STACK32"),
+            (8, 0, "LX_ABI_EAX32"),
+            (4, 8, "LX_ABI_STACK32"),
+            (16, 0, "LX_ABI_OPTLINK32"),
+            (12, 4, "LX_ABI_OPTLINK32"),
+        ]:
             with self.subTest(values=values), tempfile.TemporaryDirectory() as directory:
                 size, pop, convention = values
                 path = Path(directory) / "api32.json"

@@ -478,7 +478,8 @@ static uint32_t dispatchApi32(LxExecutionApi16 callback, uint8_t *arguments, uin
 {
     NativeApiCall call = {0};
     call.registers = registers;
-    call.arguments = arguments == (uint8_t *)(registers + 7) ? 0 : (uint32_t)(uintptr_t)arguments;
+    /* Register arguments are at or below the saved EAX; stack arguments are above it. */
+    call.arguments = arguments <= (uint8_t *)(registers + 7) ? 0 : (uint32_t)(uintptr_t)arguments;
     call.previous = NativeApi;
     NativeApi = &call;
     uint32_t result = callback(arguments);
@@ -637,14 +638,37 @@ size_t nativeEmitBridge32(uint8_t *output, size_t capacity, const LxExecutionApi
     *p++ = 0x83;
     *p++ = 0xec;
     *p++ = 4;
+    if (binding->convention == LX_ABI_OPTLINK32)
+    {
+        /* Lay the saved ECX, EDX and EAX out as three consecutive argument words. */
+        *p++ = 0xff;
+        *p++ = 0x75;
+        *p++ = 28; /* push saved ecx */
+        *p++ = 0xff;
+        *p++ = 0x75;
+        *p++ = 24; /* push saved edx */
+        *p++ = 0xff;
+        *p++ = 0x75;
+        *p++ = 32; /* push saved eax */
+        *p++ = 0x89;
+        *p++ = 0xe2; /* mov edx,esp */
+        *p++ = 0x83;
+        *p++ = 0xec;
+        *p++ = 4;
+    }
     *p++ = 0x8d;
     *p++ = 0x45;
     *p++ = 4;
     *p++ = 0x50; /* saved registers */
-    *p++ = 0x8d;
-    *p++ = 0x45;
-    *p++ = eax_argument ? 32 : 44;
-    *p++ = 0x50;
+    if (binding->convention == LX_ABI_OPTLINK32)
+        *p++ = 0x52; /* push edx */
+    else
+    {
+        *p++ = 0x8d;
+        *p++ = 0x45;
+        *p++ = eax_argument ? 32 : 44;
+        *p++ = 0x50;
+    }
     *p++ = 0x68;
     uint32_t callback = (uint32_t)(uintptr_t)binding->callback;
     memcpy(p, &callback, 4);

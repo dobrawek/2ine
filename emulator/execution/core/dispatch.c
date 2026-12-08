@@ -226,11 +226,14 @@ size_t lx_execution_emit_bridge32(LxExecution *e, uint8_t *output, size_t capaci
                                   const LxExecutionApi32 *binding)
 {
     if (!binding || !binding->callback ||
-        (binding->convention != LX_ABI_STACK32 && binding->convention != LX_ABI_EAX32) ||
+        (binding->convention != LX_ABI_STACK32 && binding->convention != LX_ABI_EAX32 &&
+         binding->convention != LX_ABI_OPTLINK32) ||
         binding->argument_bytes % 4 || binding->callee_pop % 4 ||
         binding->callee_pop > binding->argument_bytes ||
         (binding->convention == LX_ABI_EAX32 &&
-         (binding->argument_bytes != 4 || binding->callee_pop)))
+         (binding->argument_bytes != 4 || binding->callee_pop)) ||
+        (binding->convention == LX_ABI_OPTLINK32 &&
+         (binding->argument_bytes > 12 || binding->callee_pop)))
         return 0;
     return e->ops->emit_bridge32(output, capacity, binding);
 }

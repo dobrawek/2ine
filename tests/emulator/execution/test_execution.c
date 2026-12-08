@@ -85,6 +85,13 @@ static uint32_t bridge32(uint8_t *arguments)
     return lx_guest_load_u32(arguments) + 1;
 }
 
+/* _Optlink delivers EAX, EDX and ECX as three consecutive argument words. */
+static uint32_t bridge_optlink(uint8_t *arguments)
+{
+    return lx_guest_load_u32(arguments) + (lx_guest_load_u32(arguments + 4) << 4) +
+           (lx_guest_load_u32(arguments + 8) << 8);
+}
+
 static void put32(uint8_t *p, uint32_t value)
 {
     memcpy(p, &value, 4);
@@ -203,6 +210,13 @@ static void invoke32(void)
     api.callee_pop = 0;
     api.convention = LX_ABI_EAX32;
     CHECK(lx_execution_emit_bridge32(Execution, p + 0x280, 64, &api));
+    api = (LxExecutionApi32){bridge_optlink, 12, 0, LX_ABI_OPTLINK32};
+    CHECK(lx_execution_emit_bridge32(Execution, p + 0x2c0, 64, &api));
+    /* mov eax,5; mov edx,3; mov ecx,0x12; push ebx; mov ebx,bridge; call ebx; pop ebx; ret */
+    uint8_t optlink_call[] = {0xb8, 5, 0,    0,    0, 0xba, 3, 0, 0,    0,    0xb9, 0x12, 0,
+                              0,    0, 0x53, 0xbb, 0, 0,    0, 0, 0xff, 0xd3, 0x5b, 0xc3};
+    put32(optlink_call + 17, lx_execution_mapping_address(code) + 0x2c0);
+    memcpy(p + 0x3c0, optlink_call, sizeof optlink_call);
     uint8_t caller_pop[] = {0x68, 0x34, 0x12, 0,    0,    0xba, 0, 0,
                             0,    0,    0xff, 0xd2, 0x83, 0xc4, 4, 0xc3};
     put32(caller_pop + 6, lx_execution_mapping_address(code) + 0x200);
@@ -246,7 +260,7 @@ static void invoke32(void)
     uint32_t value;
     memcpy(&value, lx_execution_mapping_host(data), 4);
     CHECK(value == 11);
-    for (unsigned i = 0; i < 3; i++)
+    for (unsigned i = 0; i < 4; i++)
     {
         entry.entry = lx_execution_mapping_address(code) + 0x300 + i * 0x40;
         if (!setjmp(ProgramReturn))

@@ -15,6 +15,8 @@ from typing import cast
 # Export ordinals and stack argument sizes are 16-bit fields.
 ORDINAL_MAX = 0xFFFF
 ARGUMENT_BYTES_MAX = 0xFFFF
+# _Optlink passes its first three integer arguments in EAX, EDX and ECX.
+OPTLINK_REGISTER_BYTES = 12
 # Each data export starts on its own 16-byte boundary in the module's data block.
 DATA_ALIGNMENT = 16
 
@@ -160,10 +162,13 @@ def read_policies32(path: Path) -> Policies32:
             if not 0 <= pop <= size <= ARGUMENT_BYTES_MAX or convention not in {
                 "LX_ABI_STACK32",
                 "LX_ABI_EAX32",
+                "LX_ABI_OPTLINK32",
             }:
                 raise ValueError(f"{name}: invalid wire ABI")
             if size % 4 or pop % 4 or (convention == "LX_ABI_EAX32" and (size != 4 or pop)):
                 raise ValueError(f"{name}: invalid wire argument alignment or EAX convention")
+            if convention == "LX_ABI_OPTLINK32" and (size > OPTLINK_REGISTER_BYTES or pop):
+                raise ValueError(f"{name}: _Optlink bridges carry at most three register words")
             native_bridge = fields.get("native_bridge", False)
             if not isinstance(native_bridge, bool):
                 raise ValueError(f"{name}: native_bridge must be Boolean")
