@@ -13,9 +13,8 @@ enum
     TEXT_MAX_LENGTH = 65536,
     /* The PM default font is 16 pels high on a 96 DPI display. */
     DEFAULT_FONT_PELS = 16,
-    /* Warp 4's default is 9.WarpSans; Workplace Sans has a bitmap strike at that size,
-       used for titles. Other text is 10-point Liberation Sans, smoother than its outlines. */
-    WARP4_TITLE_POINTS = 9,
+    /* Warp 4's default is 9.WarpSans. Its system windows here write in 10-point
+       Liberation Sans, smoother than Workplace Sans's outlines at that size. */
     WARP4_TEXT_POINTS = 10,
     REFERENCE_DPI = 96,
     POINTS_PER_INCH = 72,
@@ -341,13 +340,12 @@ LxHostFont *lx_pm_font(HPS hps)
     if (lxRuntimeFrameStyle() == LX_FRAME_WARP4 && window && window != &desktop_window &&
         window->class_proc && !isGuestProcedure(window->class_proc))
     {
-        /* Warp 4's system window classes title frames in bold WarpSans, for which the bold
-           Workplace Sans bitmaps stand in, and write other text in 10-point Liberation Sans.
-           A program's own windows and other presentation spaces keep System Proportional. */
+        /* Warp 4's system window classes write in WarpSans, frame titles in its bold; here
+           10-point Liberation Sans and its bold stand in. A program's own windows and other
+           presentation spaces keep System Proportional. */
         BOOL title = window->id == FID_TITLEBAR && isFrameWindow(window->parent);
-        index = title ? LX_HOST_FONT_WARPSANS_BOLD : HOST_FONT_SANS;
-        pixels = ((title ? WARP4_TITLE_POINTS : WARP4_TEXT_POINTS) * dpi + POINTS_PER_INCH / 2) /
-                 POINTS_PER_INCH;
+        index = HOST_FONT_SANS + (title ? HOST_FONT_BOLD : 0);
+        pixels = (WARP4_TEXT_POINTS * dpi + POINTS_PER_INCH / 2) / POINTS_PER_INCH;
     }
     char attribute[128] = {0};
     ULONG bytes = ps->window ? WinQueryPresParam(ps->window->hwnd, PP_FONTNAMESIZE, 0, NULL,
