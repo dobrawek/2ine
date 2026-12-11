@@ -31,7 +31,7 @@ enum
     MICRO_PELS = PU_PELS | GPIT_MICRO | GPIA_ASSOC
 };
 
-static unsigned creates, sizes, changes;
+static unsigned creates, sizes, changes, size_notifications;
 static unsigned hook_calls;
 static unsigned selections;
 static LONG expected_selection;
@@ -107,6 +107,12 @@ static void pointer_contracts(HPS ps)
     CHECK(lx_pm_raster_read(ps, 1, 1, 1, 1, &pixel) && pixel == 0);
     CHECK(lx_pm_raster_read(ps, 2, 1, 1, 1, &pixel) && pixel == 0xff0000);
     CHECK(lx_pm_raster_read(ps, 1, 2, 1, 1, &pixel) && pixel == 0xffffff);
+    CHECK(WinFillRect(ps, &background, CLR_RED));
+    CHECK(WinStretchPointer(ps, 0, 0, 4, 4, pointer, DP_NORMAL));
+    CHECK(lx_pm_raster_read(ps, 1, 0, 1, 1, &pixel) && pixel == 0);
+    CHECK(lx_pm_raster_read(ps, 3, 0, 1, 1, &pixel) && pixel == 0xff0000);
+    CHECK(lx_pm_raster_read(ps, 1, 3, 1, 1, &pixel) && pixel == 0xffffff);
+    CHECK(!WinStretchPointer(ps, 0, 0, 0, 4, pointer, DP_NORMAL));
     /* DP_MINI draws at mini-icon size; undefined flags are refused. */
     CHECK(WinDrawPointer(ps, 1, 1, pointer, DP_MINI));
     CHECK(!WinDrawPointer(ps, 1, 1, pointer, 0x8));
@@ -203,8 +209,12 @@ static void busy_queue_host_events(HAB hab, HWND window)
     CHECK(!WinGetMsg(hab, &message, 0, 0, 0) && message.msg == WM_QUIT);
 }
 
+static unsigned text_messages;
+
 static MRESULT OS2API procedure(HWND hwnd, ULONG message, MPARAM a, MPARAM b)
 {
+    if (message == WM_SETWINDOWPARAMS)
+        text_messages++;
     if (message == WM_CONTROL && (ULONG)(uintptr_t)a == (LIST_ID | LN_SELECT << 16))
     {
         CHECK((LONG)(intptr_t)WinSendMsg((HWND)(uintptr_t)b, LM_QUERYSELECTION,
@@ -227,6 +237,16 @@ static MRESULT OS2API procedure(HWND hwnd, ULONG message, MPARAM a, MPARAM b)
         CHECK(creation->hwndParent == WinQueryWindow(hwnd, QW_PARENT));
         CHECK(WinWindowFromID(creation->hwndParent, creation->id) == hwnd);
         creates++;
+    }
+    if (message == WM_WINDOWPOSCHANGED)
+    {
+        SWP *positions = a;
+        if (positions[0].fl & SWP_SIZE)
+        {
+            CHECK(positions[0].hwnd == hwnd && positions[1].hwnd == hwnd);
+            CHECK(positions[0].cx != positions[1].cx || positions[0].cy != positions[1].cy);
+            size_notifications++;
+        }
     }
     if (message == WM_PRESPARAMCHANGED)
         changes++;
@@ -522,6 +542,11 @@ static void clipboard_contracts(HAB hab, HWND parent)
 static void menu_contracts(HWND parent)
 {
     const uint8_t empty[] = {10, 0, 0, 0, 181, 1, 0, 0, 0, 0};
+    /* A CP852 menu with one text item, as emitted by OS/2 resource compilers. */
+    const uint8_t latin2[] = {18, 0, 0, 0, 0x54, 3, 4, 0, 1, 0, MIS_TEXT, 0, 0, 0, 42, 0, 'X', 0};
+    HWND latin2_menu = WinCreateMenu(parent, (PVOID)latin2);
+    CHECK(latin2_menu && (intptr_t)WinSendMsg(latin2_menu, MM_QUERYITEMCOUNT, 0, 0) == 1);
+    CHECK(WinDestroyWindow(latin2_menu));
     HWND menu = WinCreateMenu(parent, (PVOID)empty);
     CHECK(menu);
     MENUITEM item = {MIT_END, MIS_TEXT, 0, 42, 0, 123};
@@ -669,6 +694,8 @@ static void menu_tracking_contracts(HWND parent)
     item.afStyle = MIS_TEXT;
     item.hwndSubMenu = 0;
     CHECK((intptr_t)WinSendMsg(file, MM_INSERTITEM, &item, "~Second") == 1);
+    CHECK(WinSendMsg(bar, MM_SETITEMTEXT, (MPARAM)(uintptr_t)102, "~Next"));
+    CHECK(!strcmp(file_window->menu->items[1].text, "~Next"));
     CHECK(WinSetWindowPos(bar, HWND_TOP, 0, 0, 300, 24, SWP_SIZE | SWP_SHOW));
     CHECK(WinSetFocus(HWND_DESKTOP, parent));
     changing_menu = bar;
@@ -1243,6 +1270,10 @@ int main(void)
     HWND object =
         WinCreateWindow(HWND_OBJECT, "test", NULL, 0, 0, 0, 0, 0, 0, HWND_TOP, 77, NULL, NULL);
     CHECK(object && WinQueryWindow(object, QW_PARENT) == HWND_OBJECT);
+    unsigned before_text = text_messages;
+    char tooltip[32];
+    CHECK(WinSetWindowText(object, "Rescan tracks") && text_messages == before_text + 1);
+    CHECK(WinQueryWindowText(object, sizeof tooltip, tooltip) == 13 && !strcmp(tooltip, "Rescan tracks"));
     CHECK(!WinGetPS(object) && !WinDestroyWindow(HWND_OBJECT));
     CHECK(WinSetParent(object, client, TRUE) && WinQueryWindow(object, QW_PARENT) == client);
     CHECK(!WinSetParent(client, object, FALSE));
@@ -1348,7 +1379,8 @@ int main(void)
     SWP position;
     RECTL rectangle;
     CHECK(WinQueryWindowPos(client, &position) && position.cx == 64 && position.cy == 48);
-    CHECK(WinQueryWindowRect(client, &rectangle) && rectangle.xRight == 64 && sizes == 1);
+    CHECK(WinQueryWindowRect(client, &rectangle) && rectangle.xRight == 64 && sizes == 1 &&
+          size_notifications == sizes);
     char classname[16];
     CHECK(WinQueryClassName(client, sizeof classname, classname) == 4 &&
           !strcmp(classname, "test"));
@@ -1390,6 +1422,11 @@ int main(void)
     CHECK(GpiQueryFontMetrics(ps, 228, metrics));
     CHECK(metrics[0].lEmHeight == 24 && (metrics[0].fsType & FM_TYPE_FIXED) &&
           (metrics[0].fsSelection & FM_SEL_BOLD));
+    POINTL origin = {7, 11}, positions[3];
+    LONG advances[] = {4, 9};
+    CHECK(GpiQueryCharStringPosAt(ps, &origin, CHS_VECTOR, 2, "ab", advances, positions));
+    CHECK(positions[0].x == 7 && positions[1].x == 11 && positions[2].x == 20 &&
+          positions[2].y == 11);
     POINTL text_box[5], narrow_box[5];
     CHECK(GpiQueryTextBox(ps, 2, "WW", TXTBOX_COUNT, text_box) &&
           GpiQueryTextBox(ps, 2, "ii", TXTBOX_COUNT, narrow_box));

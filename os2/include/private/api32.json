@@ -1131,6 +1131,16 @@
       "callee_pop": 0,
       "convention": "LX_ABI_STACK32"
     },
+    "GpiQueryCharStringPosAt": {
+      "argument_bytes": 28,
+      "callee_pop": 0,
+      "convention": "LX_ABI_STACK32"
+    },
+    "GpiQueryCharStringPos": {
+      "argument_bytes": 24,
+      "callee_pop": 0,
+      "convention": "LX_ABI_STACK32"
+    },
     "GpiCharStringPosAt": {
       "argument_bytes": 28,
       "callee_pop": 0,
@@ -6208,6 +6218,11 @@
     },
     "WinEnableWindowUpdate": {
       "argument_bytes": 8,
+      "callee_pop": 0,
+      "convention": "LX_ABI_STACK32"
+    },
+    "WinStretchPointer": {
+      "argument_bytes": 28,
       "callee_pop": 0,
       "convention": "LX_ABI_STACK32"
     },

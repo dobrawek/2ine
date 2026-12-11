@@ -39,6 +39,8 @@ MRESULT WinDefWindowProc(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
     }
     switch (msg)
     {
+        case WM_SETWINDOWPARAMS:
+            return (MRESULT)(uintptr_t)setWindowTextParameter(win, mp1);
         case WM_FLASHWINDOW:
             win->flash = (USHORT)(uintptr_t)mp1 != 0;
             win->flash_count = 0;
@@ -136,7 +138,6 @@ MRESULT WinDefWindowProc(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
         case WM_SETFOCUS:
         case WM_SETHELPINFO:
         case WM_SETSELECTION:
-        case WM_SETWINDOWPARAMS:
         case WM_SHOW:
         case WM_SIZE:
         case WM_SUBSTITUTESTRING:
@@ -267,11 +268,24 @@ MRESULT WinDefWindowProc(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
             WinSetPointer(HWND_DESKTOP, pointer);
             return (MRESULT)(uintptr_t)TRUE;
         }
+        case WM_WINDOWPOSCHANGED:
+        {
+            SWP positions[2];
+            if (!controlRead(mp1, positions, sizeof positions))
+                return 0;
+            const SWP *next = &positions[0], *old = &positions[1];
+            if (next->fl & SWP_SIZE)
+                WinSendMsg(hwnd, WM_SIZE,
+                           (MPARAM)(uintptr_t)(((ULONG)(USHORT)old->cy << 16) | (USHORT)old->cx),
+                           (MPARAM)(uintptr_t)(((ULONG)(USHORT)next->cy << 16) | (USHORT)next->cx));
+            if (next->fl & (SWP_SHOW | SWP_HIDE))
+                WinSendMsg(hwnd, WM_SHOW, (MPARAM)(uintptr_t)!!(next->fl & SWP_SHOW), 0);
+            return 0;
+        }
         case WM_PPAINT:
         case WM_QUERYCONVERTPOS:
         case WM_QUERYWINDOWPARAMS:
         case WM_REALIZEPALETTE:
-        case WM_WINDOWPOSCHANGED:
             TRACE_EVENT("Default window message %u for %u", (uint)msg, (uint)hwnd);
             break;
 

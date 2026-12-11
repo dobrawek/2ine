@@ -57,6 +57,7 @@ EXPORTS
     WinDlgBox                 @5159
     WinDrawBitmap             @5160
     WinDrawBorder             @5161
+    WinStretchPointer         @5388
     WinDrawPointer            @5162
     WinDrawText               @5163
     WinEmptyClipbrd           @5164
@@ -234,3 +235,4 @@ EXPORTS
     CtlQueryColor             @5472
     WinXXCreateHeap2          @5475
     WinQueryCpType            @5480
+    VPAULDefaultColors        @6206

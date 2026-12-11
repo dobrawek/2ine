@@ -537,6 +537,10 @@ extern "C"
         ULONG ulReserved2;
     } SWP, *PSWP;
 
+    /* Guest pointer to the optional 256-entry default palette. A direct-colour
+       display without a custom palette leaves it null. */
+    LX_GUEST_DATA_EXPORT(VPAULDefaultColors, 4);
+
     OS2EXPORT BOOL OS2API WinIsChild(HWND child, HWND parent);
 
     OS2EXPORT BOOL OS2API WinSetWindowText(HWND window, PSZ text);
@@ -2081,6 +2085,8 @@ extern "C"
 
     OS2EXPORT HPOINTER OS2API WinLoadPointer(HWND desktop, HMODULE module, ULONG id);
 
+    OS2EXPORT BOOL OS2API WinStretchPointer(HPS ps, LONG x, LONG y, LONG cx, LONG cy,
+                                              HPOINTER pointer, ULONG flags);
     OS2EXPORT BOOL OS2API WinDrawPointer(HPS ps, LONG x, LONG y, HPOINTER pointer, ULONG flags);
 
     OS2EXPORT BOOL OS2API WinSetPointer(HWND desktop, HPOINTER pointer);

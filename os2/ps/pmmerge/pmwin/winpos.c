@@ -256,6 +256,8 @@ BOOL WinSetWindowPos(HWND hwnd, HWND behind, LONG x, LONG y, LONG cx, LONG cy, U
                hwnd,
                0,
                0};
+    SWP previous;
+    WinQueryWindowPos(hwnd, &previous);
     if (!prepareFrameState(win, &swp))
         return FALSE;
     flags = swp.fl;
@@ -277,8 +279,9 @@ BOOL WinSetWindowPos(HWND hwnd, HWND behind, LONG x, LONG y, LONG cx, LONG cy, U
         win->frame_chrome_hidden = FALSE;
     }
     swp.fl = flags;
+    MPARAM adjustment = 0;
     if (!(flags & SWP_NOADJUST))
-        sendWindowPos(win, WM_ADJUSTWINDOWPOS, &swp);
+        adjustment = sendWindowPos(win, WM_ADJUSTWINDOWPOS, &swp);
     win = getWindowFromHWND(anchor, hwnd);
     if (!win || win->destroying)
         return FALSE;
@@ -298,6 +301,12 @@ BOOL WinSetWindowPos(HWND hwnd, HWND behind, LONG x, LONG y, LONG cx, LONG cy, U
         win->style &= ~WS_VISIBLE;
     if (win->parent == &desktop_window)
     {
+        /* SDL hides owned windows along with their parent. PM permits an owned
+           dialog to be visible while the owner is still hidden. */
+        if (was_visible != ((win->style & WS_VISIBLE) != 0))
+            for (Window *child = desktop_window.children; child; child = child->sibling)
+                if (child->owner && child != win)
+                    syncHostOwner(child);
         updateWindowCyclePolicy(win);
         /* The host refuses positions above the usable display area, for instance a placement
            saved on a taller screen. PM must record where the window actually lands. */
@@ -311,22 +320,26 @@ BOOL WinSetWindowPos(HWND hwnd, HWND behind, LONG x, LONG y, LONG cx, LONG cy, U
         else if (!(win->style & WS_VISIBLE))
             lx_host_window_hide(win->heavy.window);
     }
+    ULONG changes = 0;
+    if (win->x != previous.x || win->y != previous.y)
+        changes |= SWP_MOVE;
+    if (win->w != previous.cx || win->h != previous.cy)
+        changes |= SWP_SIZE;
     if (was_visible != ((win->style & WS_VISIBLE) != 0))
-        sendMessage(win, WM_SHOW, (MPARAM)(uintptr_t)((win->style & WS_VISIBLE) != 0), 0);
-    win = getWindowFromHWND(anchor, hwnd);
-    if (!win || win->destroying)
-        return FALSE;
+        changes |= was_visible ? SWP_HIDE : SWP_SHOW;
+    if (changes || adjustment)
+    {
+        sendChangedPosition(win, &previous, changes, adjustment);
+        win = getWindowFromHWND(anchor, hwnd);
+        if (!win || win->destroying)
+            return FALSE;
+    }
     if (was_visible && win->parent != &desktop_window && !(flags & SWP_NOREDRAW) &&
         ((flags & SWP_HIDE) || win->x != exposed.xLeft || win->y != exposed.yBottom ||
          win->w != oldw || win->h != oldh))
         WinInvalidateRect(win->parent->hwnd, &exposed, TRUE);
     if (oldw != win->w || oldh != win->h)
     {
-        sendMessage(win, WM_SIZE, (MPARAM)(uintptr_t)(((uint32)(uint16)oldh << 16) | (uint16)oldw),
-                    (MPARAM)(uintptr_t)(((uint32)(uint16)win->h << 16) | (uint16)win->w));
-        win = getWindowFromHWND(anchor, hwnd);
-        if (!win || win->destroying)
-            return FALSE;
         if (isFrameWindow(win))
             formatFrame(win);
         HWND menu = isFrameWindow(win) ? 0 : WinWindowFromID(win->hwnd, FID_MENU);

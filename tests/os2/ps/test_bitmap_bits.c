@@ -120,6 +120,19 @@ int main(void)
           !memcmp(indexed + BMIH_SIZE + RGB_SIZE, info + BMIH2_SIZE + RGB2_SIZE, RGB_SIZE));
     CHECK(!memcmp(scans, bits, 8) && scans[8] == 0xa5 && indexed[BMIH_SIZE + 2 * RGB_SIZE] == 0xa5);
     CHECK(GpiSetBitmap(ps, 0) == bitmap && GpiDeleteBitmap(bitmap));
+    /* A shortened OS/2 2.x header puts the RGB2 palette directly after cBitCount. */
+    uint8 short_info[16 + 2 * RGB2_SIZE + 1] = {16};
+    memcpy(short_info + 4, info + 4, 12);
+    memcpy(short_info + 16, info + BMIH2_SIZE, 2 * RGB2_SIZE);
+    bitmap = GpiCreateBitmap(ps, short_info, CBM_INIT, bits, short_info);
+    CHECK(bitmap && GpiSetBitmap(ps, bitmap) == 0);
+    memset(short_info + 4, 0xa5, sizeof short_info - 4);
+    CHECK(GpiQueryBitmapInfoHeader(bitmap, short_info));
+    CHECK(short_info[16] == 0xa5 && lx_guest_load_u32(short_info + BMIH2_CX_OFFSET) == 2);
+    CHECK(GpiQueryBitmapBits(ps, 0, 2, scans, short_info) == 2);
+    CHECK(!memcmp(scans, bits, 8) && !memcmp(short_info + 16, info + BMIH2_SIZE, 2 * RGB2_SIZE));
+    CHECK(short_info[sizeof short_info - 1] == 0xa5);
+    CHECK(GpiSetBitmap(ps, 0) == bitmap && GpiDeleteBitmap(bitmap));
     CHECK(GpiDestroyPS(ps) && DevCloseDC(dc) == 0 && WinTerminate(hab));
     puts("GpiDrawBits and QueryBitmapBits palette/scan/scaling/ROP/clipping contracts passed");
     return 0;

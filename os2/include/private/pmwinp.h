@@ -279,6 +279,8 @@ LX_PRIVATE void os2ColorIndexToRGB(const LONG os2color, uint8 *r, uint8 *g, uint
 LX_PRIVATE void calcHeavyweightRect(const Window *win, LxHostRect *rect);
 LX_PRIVATE int pumpTimers(AnchorBlock *anchor);
 LX_PRIVATE MRESULT sendCreateMessage(Window *window, const CREATESTRUCT *creation);
+LX_PRIVATE void sendChangedPosition(Window *win, const SWP *old, ULONG changes, MPARAM adjustment);
+LX_PRIVATE BOOL setWindowTextParameter(Window *window, MPARAM address);
 LX_PRIVATE MRESULT sendWindowPos(Window *win, ULONG msg, SWP *position);
 LX_PRIVATE BOOL sendEraseBackground(Window *client, HPS space, const RECTL *rectangle);
 LX_PRIVATE void destroyDialog(Window *window);
@@ -334,6 +336,7 @@ typedef struct PmMenu
     int selected;
     HWND focus;
     HWND active_parent;
+    BOOL opened_by_hover;
     unsigned codepage;
 } PmMenu;
 

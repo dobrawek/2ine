@@ -11,6 +11,7 @@
 #include "os2/include/private/pmgrep.h"
 #include "emulator/launch_record.h"
 #include "emulator/abi.h"
+#include "os2/include/bsedos.h"
 #include <ctype.h>
 
 enum
@@ -248,6 +249,28 @@ BOOL destroyMessageQueue(AnchorBlock *anchor)
     return TRUE;
 }
 
+/* PMCTLS supplies these predefined classes when its OS/2 implementation is loaded.
+   Registration calls WinRegisterClass against the current thread's anchor. */
+static void registerSystemControls(AnchorBlock *anchor)
+{
+    static const struct { ULONG atom, ordinal; } controls[] = {
+        {WC_NOTEBOOK, 7}, {WC_VALUESET, 8}, {WC_SLIDER, 9},
+        {WC_CONTAINER, 10}, {WC_CIRCULARSLIDER, 23}
+    };
+    HMODULE module;
+    if (!GProcessState.execution_bound || DosQueryModuleHandle("PMCTLS", &module))
+        return;
+    for (size_t i = 0; i < sizeof controls / sizeof controls[0]; i++)
+    {
+        PFN procedure;
+        uint32 address;
+        if (!findRegisteredClass(anchor, (PSZ)(uintptr_t)controls[i].atom) &&
+            !DosQueryProcAddr(module, controls[i].ordinal, NULL, &procedure) &&
+            lx_execution_address(GProcessState.execution, (void *)procedure, 1, LX_GUEST_EXECUTE, &address))
+            lx_execution_callback32_4(GProcessState.execution, address, 0, 0, 0, 0);
+    }
+}
+
 HMQ WinCreateMsgQueue(HAB hab, LONG cmsg)
 {
     TRACE_NATIVE("WinCreateMsgQueue(%u, %d)", (uint)hab, (int)cmsg);
@@ -276,6 +299,7 @@ HMQ WinCreateMsgQueue(HAB hab, LONG cmsg)
     const HMQ hmq = (HMQ)ihmq;
     anchor->message_queue.hmq = hmq;
     registerMessageQueue(anchor);
+    registerSystemControls(anchor);
     TRACE_EVENT("HMQ %u created", (uint)hmq);
     return hmq;
 }
@@ -484,20 +508,35 @@ BOOL WinPostQueueMsg(HMQ hmq, ULONG msg, MPARAM mp1, MPARAM mp2)
     return WinPostMsg(0, msg, mp1, mp2);
 }
 
-MRESULT sendWindowPos(Window *win, ULONG msg, SWP *position)
+static MRESULT sendPositions(Window *win, ULONG msg, SWP *position, size_t bytes, MPARAM adjustment)
 {
     if (!TWOINE_PORTABLE_LOADER || !GProcessState.execution)
-        return sendMessage(win, msg, position, 0);
+        return sendMessage(win, msg, position, adjustment);
     LxGuestMapping *mapping = lx_execution_map(GProcessState.execution, 0, GUEST_PAGE_SIZE,
                                                LX_GUEST_READ | LX_GUEST_WRITE, 0);
     if (!mapping)
         return 0;
-    memcpy(lx_execution_mapping_host(mapping), position, sizeof *position);
+    memcpy(lx_execution_mapping_host(mapping), position, bytes);
     MRESULT result =
-        sendMessage(win, msg, (MPARAM)(uintptr_t)lx_execution_mapping_address(mapping), 0);
-    memcpy(position, lx_execution_mapping_host(mapping), sizeof *position);
+        sendMessage(win, msg, (MPARAM)(uintptr_t)lx_execution_mapping_address(mapping), adjustment);
+    memcpy(position, lx_execution_mapping_host(mapping), bytes);
     lx_execution_unmap(GProcessState.execution, mapping);
     return result;
+}
+
+MRESULT sendWindowPos(Window *win, ULONG msg, SWP *position)
+{
+    return sendPositions(win, msg, position, sizeof *position, 0);
+}
+
+void sendChangedPosition(Window *win, const SWP *old, ULONG changes, MPARAM adjustment)
+{
+    SWP positions[2];
+    if (!WinQueryWindowPos(win->hwnd, &positions[0]))
+        return;
+    positions[0].fl = changes;
+    positions[1] = *old;
+    sendPositions(win, WM_WINDOWPOSCHANGED, positions, sizeof positions, adjustment);
 }
 
 /* A window procedure may be guest code, so the rectangle travels in guest memory. */

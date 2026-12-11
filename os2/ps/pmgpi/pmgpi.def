@@ -176,3 +176,5 @@ EXPORTS
     GpiQueryTextAlignment        @648
     GpiSetTextAlignment          @649
     GpiPolygons                  @650
+    GpiQueryCharStringPos        @584
+    GpiQueryCharStringPosAt      @585

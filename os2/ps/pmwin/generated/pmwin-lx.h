@@ -192,6 +192,7 @@ LX_NATIVE_FORWARDER(lx_forward_939, "PMMERGE", 5280, "");
 LX_NATIVE_FORWARDER(lx_forward_940, "PMMERGE", 5323, "");
 LX_NATIVE_FORWARDER(lx_forward_941, "PMMERGE", 5314, "");
 LX_NATIVE_FORWARDER(lx_forward_942, "PMMERGE", 5138, "");
+LX_NATIVE_FORWARDER(lx_forward_968, "PMMERGE", 5388, "");
 LX_NATIVE_FORWARDER(lx_forward_977, "PMMERGE", 5349, "");
 LX_NATIVE_FORWARDER(lx_forward_978, "PMMERGE", 5409, "");
 LX_NATIVE_FORWARDER(lx_forward_979, "PMMERGE", 5326, "");
@@ -389,6 +390,7 @@ LX_NATIVE_MODULE_INIT({
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_940, "WinRemovePresParam", 940),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_941, "WinRealizePalette", 941),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_942, "WinCreatePointerIndirect", 942),
+    LX_NATIVE_EXPORT_FORWARDER(lx_forward_968, "WinStretchPointer", 968),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_977, "WinSetErrorInfo", 977),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_978, "WinWaitEventSem", 978),
     LX_NATIVE_EXPORT_FORWARDER(lx_forward_979, "WinRequestMutexSem", 979),

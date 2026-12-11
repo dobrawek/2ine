@@ -17,6 +17,7 @@ extern "C"
 
     enum
     {
+        DSK_BLOCKREMOVABLE = 0x0020,
         DSK_GETDEVICEPARAMS = 0x0063
     };
 

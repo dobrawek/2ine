@@ -598,6 +598,10 @@ extern "C"
 
     OS2EXPORT LONG OS2API GpiRectVisible(HPS ps, PRECTL rect);
 
+    OS2EXPORT BOOL OS2API GpiQueryCharStringPosAt(HPS handle, PPOINTL start, ULONG flags, LONG count,
+                                                  PCH text, PLONG advances, PPOINTL output);
+    OS2EXPORT BOOL OS2API GpiQueryCharStringPos(HPS handle, ULONG flags, LONG count, PCH text,
+                                                PLONG advances, PPOINTL output);
     OS2EXPORT LONG OS2API GpiCharStringPosAt(HPS ps, PPOINTL start, PRECTL rect, ULONG flags,
                                              LONG count, PCH text, PLONG advances);
 

@@ -29,6 +29,7 @@ EXPORTS
     WinDismissDlg = PMMERGE.5157             @729
     WinDrawBitmap = PMMERGE.5160             @730
     WinDrawBorder = PMMERGE.5161             @731
+    WinStretchPointer = PMMERGE.5388         @968
     WinDrawPointer = PMMERGE.5162            @732
     WinEmptyClipbrd = PMMERGE.5164           @733
     WinEnableWindow = PMMERGE.5166           @735

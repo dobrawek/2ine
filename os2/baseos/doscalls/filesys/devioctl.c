@@ -49,15 +49,33 @@ APIRET DosDevIOCtl(HFILE device, ULONG category, ULONG function, PVOID parameter
                  (uint)function, parameters, (uint)parameter_max, parameter_size, data,
                  (uint)data_max, data_size);
     /* Disk utilities pass no handle for drive parameters; 2ine has no device handles. */
-    if (device == (HFILE)-1 && category == IOCTL_DISK && function == DSK_GETDEVICEPARAMS)
+    if (device == (HFILE)-1 && category == IOCTL_DISK &&
+        (function == DSK_GETDEVICEPARAMS || function == DSK_BLOCKREMOVABLE))
     {
         if (!parameters || parameter_max < DEVICEPARAMS_PACKET_SIZE || !data || !data_size)
             return ERROR_INVALID_PARAMETER;
         const uint8 *input = parameters;
         const uint8 command = input[DEVICEPARAMS_COMMAND_OFFSET];
         const uint8 drive = input[DEVICEPARAMS_DRIVE_OFFSET];
-        TRACE_NATIVE("DSK_GETDEVICEPARAMS command=%u drive=%u", command, drive);
-        if (command > GET_BPB_FROM_MEDIUM || drive >= DRIVE_COUNT || !GProcessState.disks[drive])
+        TRACE_NATIVE("IOCTL_DISK function=%u command=%u drive=%u", (unsigned)function, command, drive);
+        if (drive >= DRIVE_COUNT || !GProcessState.disks[drive])
+            return ERROR_INVALID_DRIVE;
+        if (function == DSK_BLOCKREMOVABLE)
+        {
+            /* The first byte is reserved; the drive number selects the volume. */
+            *data_size = 1;
+            if (!data_max)
+                return ERROR_BUFFER_OVERFLOW;
+            LxHostVolumeInfo volume;
+            LxHostFsError error = lx_host_path_volume(GProcessState.disks[drive], &volume);
+            if (error)
+                return fileError(error);
+            *(uint8 *)data = volume.removable ? 0 : 1;
+            if (parameter_size)
+                *parameter_size = 0;
+            return NO_ERROR;
+        }
+        if (command > GET_BPB_FROM_MEDIUM)
             return ERROR_INVALID_DRIVE;
         if (data_max < sizeof(BIOSPARAMETERBLOCK))
         {

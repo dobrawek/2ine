@@ -444,7 +444,7 @@ static uint32 bridge32_GpiQueryBitmapInfoHeader(uint8 *a)
     /* cbFix selects the header version. */
     return lx_execution_read(GProcessState.execution, gpi_word(a, 1), data, 4) &&
            GpiQueryBitmapInfoHeader(gpi_word(a, 0), data) &&
-           lx_execution_write(GProcessState.execution, gpi_word(a, 1), data, sizeof data);
+           lx_execution_write(GProcessState.execution, gpi_word(a, 1), data, lx_guest_load_u32(data));
 }
 
 static uint32 bridge32_GpiQueryDeviceBitmapFormats(uint8 *a)
@@ -489,7 +489,7 @@ static uint8 *bitmap_bridge_info(uint32 address, size_t *bytes, BOOL palette)
     if (!lx_execution_read(GProcessState.execution, address, header, 4))
         return NULL;
     uint32 fixed = lx_guest_load_u32(header);
-    if ((fixed != BMIH_SIZE && fixed != BMIH2_SIZE) ||
+    if ((fixed != BMIH_SIZE && (fixed < BMIH2_MIN_SIZE || fixed > BMIH2_SIZE)) ||
         !lx_execution_read(GProcessState.execution, address, header, fixed))
         return NULL;
     unsigned width = fixed == BMIH_SIZE ? lx_guest_load_u16(header + BMIH_CX_OFFSET)
@@ -505,7 +505,7 @@ static uint8 *bitmap_bridge_info(uint32 address, size_t *bytes, BOOL palette)
         planes != 1 || (depth != 1 && depth != 4 && depth != 8 && depth != 24 && depth != 32))
         return NULL;
     unsigned colors = depth <= 8 ? 1u << depth : 0;
-    if (fixed == BMIH2_SIZE && lx_guest_load_u32(header + BMIH2_CCLRUSED_OFFSET))
+    if (fixed >= BMIH2_CCLRUSED_OFFSET + 4 && lx_guest_load_u32(header + BMIH2_CCLRUSED_OFFSET))
         colors = lx_guest_load_u32(header + BMIH2_CCLRUSED_OFFSET);
     if (colors > GPI_MAX_PALETTE_COLORS)
         return NULL;
@@ -548,7 +548,7 @@ static uint32 bridge32_GpiQueryBitmapBits(uint8 *a)
         !lx_execution_read(GProcessState.execution, gpi_word(a, 4), header, 4))
         return (uint32)GPI_ALTERROR;
     unsigned fixed = lx_guest_load_u32(header);
-    if ((fixed != BMIH_SIZE && fixed != BMIH2_SIZE) ||
+    if ((fixed != BMIH_SIZE && (fixed < BMIH2_MIN_SIZE || fixed > BMIH2_SIZE)) ||
         !lx_execution_read(GProcessState.execution, gpi_word(a, 4), header, fixed))
         return (uint32)GPI_ALTERROR;
     unsigned planes = lx_guest_load_u16(
@@ -823,6 +823,44 @@ static uint32 bridge32_GpiOffsetClipRegion(uint8 *a)
     return lx_execution_read(GProcessState.execution, gpi_word(a, 1), &point, sizeof point)
                ? GpiOffsetClipRegion(gpi_word(a, 0), &point)
                : 0;
+}
+
+static uint32 query_positions(uint8 *a, BOOL at)
+{
+    unsigned offset = at ? 1 : 0;
+    ULONG flags = gpi_word(a, 1 + offset);
+    LONG count = (LONG)gpi_word(a, 2 + offset);
+    POINTL start;
+    LxGuestBorrow text = {0}, advances = {0}, output = {0};
+    uint32 result = 0;
+    if (count < 0 || count > BRIDGE_MAX_STRING_CHARS ||
+        (at && !lx_execution_read(GProcessState.execution, gpi_word(a, 1), &start, sizeof start)))
+        return 0;
+    if ((!count || lx_execution_borrow(GProcessState.execution, gpi_word(a, 3 + offset),
+                                       count, LX_GUEST_READ, &text)) &&
+        (!(flags & CHS_VECTOR) || !count ||
+         lx_execution_borrow(GProcessState.execution, gpi_word(a, 4 + offset), (size_t)count * 4,
+                             LX_GUEST_READ, &advances)) &&
+        lx_execution_borrow(GProcessState.execution, gpi_word(a, 5 + offset),
+                            ((size_t)count + 1) * sizeof(POINTL), LX_GUEST_WRITE, &output))
+        result = at ? GpiQueryCharStringPosAt(gpi_word(a, 0), &start, flags, count, text.host,
+                                              advances.host, output.host)
+                    : GpiQueryCharStringPos(gpi_word(a, 0), flags, count, text.host,
+                                            advances.host, output.host);
+    lx_execution_release(&output);
+    lx_execution_release(&advances);
+    lx_execution_release(&text);
+    return result;
+}
+
+static uint32 bridge32_GpiQueryCharStringPosAt(uint8 *a)
+{
+    return query_positions(a, TRUE);
+}
+
+static uint32 bridge32_GpiQueryCharStringPos(uint8 *a)
+{
+    return query_positions(a, FALSE);
 }
 
 static uint32 positioned_text_bridge(uint8 *a, BOOL at)

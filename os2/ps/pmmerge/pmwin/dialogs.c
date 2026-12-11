@@ -434,8 +434,19 @@ MRESULT WinDefDlgProc(HWND window, ULONG message, MPARAM first, MPARAM second)
                                         WinQuerySysColor(HWND_DESKTOP, SYSCLR_DIALOGBACKGROUND, 0));
             if (lx_pm_color_table(space, 0, LCOLF_CONSECRGB, DIALOG_BACKGROUND_INDEX, 1, &color))
                 WinFillRect(space, &rect, DIALOG_BACKGROUND_INDEX);
-            paintFrameBorder(getWindowFromHWND(getAnchorBlockNoHAB(), window), space);
+            paintFrameBorder(w, space);
             WinEndPaint(space);
+            /* A control may already have painted synchronously, before the dialog's
+               background. Restore only children covered by this background paint. */
+            if (!((w->style | w->class_style) & WS_CLIPCHILDREN))
+                for (Window *child = w->children; child; child = child->sibling)
+                {
+                    if (!(child->style & WS_VISIBLE))
+                        continue;
+                    RECTL local = rect;
+                    WinOffsetRect(0, &local, -child->x, -child->y);
+                    WinInvalidateRect(child->hwnd, &local, TRUE);
+                }
         }
         return 0;
     }

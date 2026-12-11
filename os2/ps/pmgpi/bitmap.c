@@ -57,12 +57,12 @@ BOOL GpiQueryBitmapInfoHeader(ULONG handle, PVOID data)
 {
     LxHandleBorrow borrow = {0};
     PmBitmap *bitmap = lx_pm_bitmap(handle, &borrow);
-    BOOL ok = bitmap && data && lx_guest_load_u32(data) == BMIH2_SIZE;
+    unsigned fixed = data ? lx_guest_load_u32(data) : 0;
+    BOOL ok = bitmap && fixed >= BMIH2_MIN_SIZE && fixed <= BMIH2_SIZE;
     if (ok)
     {
-        uint8 *p = data;
-        memset(p, 0, BMIH2_SIZE);
-        lx_guest_store_u32(p, BMIH2_SIZE);
+        uint8 p[BMIH2_SIZE] = {0};
+        lx_guest_store_u32(p, fixed);
         lx_guest_store_u32(p + BMIH2_CX_OFFSET, bitmap->width);
         lx_guest_store_u32(p + BMIH2_CY_OFFSET, bitmap->height);
         lx_guest_store_u16(p + BMIH2_CPLANES_OFFSET, bitmap->planes);
@@ -71,6 +71,7 @@ BOOL GpiQueryBitmapInfoHeader(ULONG handle, PVOID data)
         lx_guest_store_u32(
             p + BMIH2_CBIMAGE_OFFSET,
             (uint32)(((size_t)bitmap->width * bitmap->depth + 31) / 32 * 4 * bitmap->height));
+        memcpy(data, p, fixed);
     }
     lx_handle_release(&borrow);
     return ok;
@@ -264,7 +265,7 @@ LONG GpiQueryBitmapBits(HPS handle, LONG start, LONG scans, PVOID bits, PVOID in
         return GPI_ALTERROR;
     uint8 *info = information;
     unsigned fixed = lx_guest_load_u32(info);
-    if (fixed != BMIH_SIZE && fixed != BMIH2_SIZE)
+    if (fixed != BMIH_SIZE && (fixed < BMIH2_MIN_SIZE || fixed > BMIH2_SIZE))
         return GPI_ALTERROR;
     BOOL old = fixed == BMIH_SIZE;
     unsigned planes = lx_guest_load_u16(info + (old ? BMIH_CPLANES_OFFSET : BMIH2_CPLANES_OFFSET));
@@ -301,8 +302,10 @@ LONG GpiQueryBitmapBits(HPS handle, LONG start, LONG scans, PVOID bits, PVOID in
     {
         lx_guest_store_u32(info + BMIH2_CX_OFFSET, bitmap->width);
         lx_guest_store_u32(info + BMIH2_CY_OFFSET, bitmap->height);
-        lx_guest_store_u32(info + BMIH2_CBIMAGE_OFFSET, stride * bitmap->height);
-        lx_guest_store_u32(info + BMIH2_CCLRUSED_OFFSET, colors);
+        if (fixed >= BMIH2_CBIMAGE_OFFSET + 4)
+            lx_guest_store_u32(info + BMIH2_CBIMAGE_OFFSET, stride * bitmap->height);
+        if (fixed >= BMIH2_CCLRUSED_OFFSET + 4)
+            lx_guest_store_u32(info + BMIH2_CCLRUSED_OFFSET, colors);
     }
     lx_guest_store_u16(info + (old ? BMIH_CPLANES_OFFSET : BMIH2_CPLANES_OFFSET), 1);
     lx_guest_store_u16(info + (old ? BMIH_CBITCOUNT_OFFSET : BMIH2_CBITCOUNT_OFFSET), depth);
@@ -450,7 +453,7 @@ LONG GpiSetBitmapBits(HPS handle, LONG start, LONG scans, PVOID bits, PVOID info
                         : (ULONG)scans;
     uint8 *source = information;
     ULONG fixed = lx_guest_load_u32(source);
-    if (fixed != BMIH_SIZE && fixed != BMIH2_SIZE)
+    if (fixed != BMIH_SIZE && (fixed < BMIH2_MIN_SIZE || fixed > BMIH2_SIZE))
         return GPI_ALTERROR;
     ULONG width = fixed == BMIH_SIZE ? lx_guest_load_u16(source + BMIH_CX_OFFSET)
                                      : lx_guest_load_u32(source + BMIH2_CX_OFFSET);
@@ -460,7 +463,7 @@ LONG GpiSetBitmapBits(HPS handle, LONG start, LONG scans, PVOID bits, PVOID info
         (depth != 1 && depth != 4 && depth != 8 && depth != 24 && depth != 32))
         return GPI_ALTERROR;
     ULONG colors = depth <= 8 ? 1u << depth : 0;
-    if (fixed == BMIH2_SIZE && lx_guest_load_u32(source + BMIH2_CCLRUSED_OFFSET))
+    if (fixed >= BMIH2_CCLRUSED_OFFSET + 4 && lx_guest_load_u32(source + BMIH2_CCLRUSED_OFFSET))
         colors = lx_guest_load_u32(source + BMIH2_CCLRUSED_OFFSET);
     if (colors > GPI_MAX_PALETTE_COLORS)
         return GPI_ALTERROR;

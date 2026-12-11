@@ -453,7 +453,8 @@ BOOL lx_pm_pointer_dimensions(HPOINTER handle, LONG *width, LONG *height)
     return result;
 }
 
-static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags)
+static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags,
+                         unsigned target_width, unsigned target_height)
 {
     LxHandleBorrow borrow = {0};
     if (!lx_pm_valid_ps(space) || !lx_handle_borrow(handle, LX_HANDLE_PM_POINTER, &borrow))
@@ -463,7 +464,12 @@ static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags
     /* DP_MINI draws the icon at mini-icon size, SV_CXICON / 2, sampling the nearest pel. */
     unsigned mini = (unsigned)WinQuerySysValue(HWND_DESKTOP, SV_CXICON) / 2;
     unsigned width = image ? image->width : 0, height = image ? image->height : 0;
-    if ((flags & DP_MINI) && mini && width > mini)
+    if (target_width && target_height)
+    {
+        width = target_width;
+        height = target_height;
+    }
+    else if ((flags & DP_MINI) && mini && width > mini)
     {
         height = height * mini / width;
         width = mini;
@@ -518,13 +524,21 @@ static BOOL draw_pointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags
 
 BOOL lx_pm_pointer_draw(HPS space, LONG x, LONG y, HPOINTER handle)
 {
-    return draw_pointer(space, x, y, handle, 0);
+    return draw_pointer(space, x, y, handle, 0, 0, 0);
 }
 
 BOOL WinDrawPointer(HPS space, LONG x, LONG y, HPOINTER handle, ULONG flags)
 {
     return !(flags & ~(ULONG)(DP_HALFTONED | DP_INVERTED | DP_MINI)) &&
-           draw_pointer(space, x, y, handle, flags);
+           draw_pointer(space, x, y, handle, flags, 0, 0);
+}
+
+BOOL WinStretchPointer(HPS space, LONG x, LONG y, LONG cx, LONG cy, HPOINTER handle, ULONG flags)
+{
+    if (cx <= 0 || cy <= 0 || cx > LX_PM_RASTER_MAX_DIMENSION || cy > LX_PM_RASTER_MAX_DIMENSION ||
+        (int64_t)cx * cy > LX_PM_RASTER_MAX_PELS || (flags & ~(ULONG)(DP_HALFTONED | DP_INVERTED)))
+        return FALSE;
+    return draw_pointer(space, x, y, handle, flags, (unsigned)cx, (unsigned)cy);
 }
 
 HPOINTER WinQueryPointer(HWND desktop)

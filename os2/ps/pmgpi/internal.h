@@ -28,6 +28,7 @@ enum
     BMIH_CPLANES_OFFSET = 8,
     BMIH_CBITCOUNT_OFFSET = 10,
     RGB_SIZE = 3,
+    BMIH2_MIN_SIZE = 16, /* through cBitCount */
     BMIH2_SIZE = 64,
     BMIH2_CX_OFFSET = 4,
     BMIH2_CY_OFFSET = 8,

@@ -49,6 +49,39 @@ static BOOL aligned_start(PresentationSpace *ps, LxHostFont *font, const LxHostF
     return TRUE;
 }
 
+BOOL GpiQueryCharStringPosAt(HPS handle, PPOINTL start, ULONG flags, LONG count, PCH text,
+                             PLONG advances, PPOINTL output)
+{
+    PresentationSpace *ps = lx_pm_font_space(handle);
+    if (!ps || !start || !output || count < 0 || count > MAX_STRING_CHARS || (count && !text) ||
+        (flags & ~CHS_VECTOR) || ((flags & CHS_VECTOR) && count && !advances))
+        return FALSE;
+    LxHostFont *font = lx_pm_font(handle);
+    LxHostFontMetrics metrics;
+    POINTL point = *start;
+    if (!lx_host_font_metrics(font, &metrics) ||
+        !aligned_start(ps, font, &metrics, count, text, flags ? advances : NULL, &point))
+        return FALSE;
+    output[0] = point;
+    for (LONG i = 0; i < count; i++)
+    {
+        LONG step = flags ? advances[i] : lx_host_font_advance(font, lx_pm_codepoint((uint8)text[i]));
+        int64_t next = (int64_t)point.x + step + lx_pm_char_extra(ps);
+        if (next < INT32_MIN || next > INT32_MAX)
+            return FALSE;
+        point.x = (LONG)next;
+        output[i + 1] = point;
+    }
+    return TRUE;
+}
+
+BOOL GpiQueryCharStringPos(HPS handle, ULONG flags, LONG count, PCH text, PLONG advances,
+                           PPOINTL output)
+{
+    PresentationSpace *ps = lx_pm_font_space(handle);
+    return ps && GpiQueryCharStringPosAt(handle, &ps->position, flags, count, text, advances, output);
+}
+
 LONG GpiCharStringPosAt(HPS handle, PPOINTL start, PRECTL rect, ULONG flags, LONG count, PCH text,
                         PLONG advances)
 {

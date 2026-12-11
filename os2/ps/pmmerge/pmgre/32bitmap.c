@@ -16,8 +16,8 @@ enum
     BMIH_CY_OFFSET = 6,
     BMIH_CPLANES_OFFSET = 8,
     BMIH_CBITCOUNT_OFFSET = 10,
+    BMIH2_MIN_SIZE = 16,
     BMIH2_SIZE = 64,
-    WINDOWS_BMIH_SIZE = 40,
     BMIH2_CX_OFFSET = 4,
     BMIH2_CY_OFFSET = 8,
     BMIH2_CPLANES_OFFSET = 12,
@@ -51,15 +51,17 @@ static BOOL bitmap_layout(const uint8 *p, BitmapLayout *b)
         b->depth = lx_guest_load_u16(p + BMIH_CBITCOUNT_OFFSET);
         b->palette_entry = RGB_SIZE;
     }
-    else if (b->fixed == WINDOWS_BMIH_SIZE || b->fixed == BMIH2_SIZE)
+    else if (b->fixed >= BMIH2_MIN_SIZE && b->fixed <= BMIH2_SIZE)
     {
         b->width = lx_guest_load_u32(p + BMIH2_CX_OFFSET);
         b->height = lx_guest_load_u32(p + BMIH2_CY_OFFSET);
         b->planes = lx_guest_load_u16(p + BMIH2_CPLANES_OFFSET);
         b->depth = lx_guest_load_u16(p + BMIH2_CBITCOUNT_OFFSET);
-        b->compression = lx_guest_load_u32(p + BMIH2_ULCOMPRESSION_OFFSET);
+        if (b->fixed >= BMIH2_ULCOMPRESSION_OFFSET + 4)
+            b->compression = lx_guest_load_u32(p + BMIH2_ULCOMPRESSION_OFFSET);
         b->palette_entry = RGB2_SIZE;
-        b->colors = lx_guest_load_u32(p + BMIH2_CCLRUSED_OFFSET);
+        if (b->fixed >= BMIH2_CCLRUSED_OFFSET + 4)
+            b->colors = lx_guest_load_u32(p + BMIH2_CCLRUSED_OFFSET);
     }
     else
         return FALSE;
@@ -125,7 +127,6 @@ ULONG lx_pm_bitmap_create_data(HPS ps, PVOID header, ULONG options, PVOID bits, 
 {
     BitmapLayout layout;
     if (!lx_pm_valid_ps(ps) || !header ||
-        (lx_guest_load_u32(header) != BMIH_SIZE && lx_guest_load_u32(header) != BMIH2_SIZE) ||
         (options & ~(unsigned)CBM_INIT) || !bitmap_layout(header, &layout) ||
         ((options & CBM_INIT) && (!bits || !info)))
         return 0;
@@ -168,7 +169,7 @@ ULONG lx_pm_bitmap_load(HPS ps, HMODULE module, ULONG id, LONG width, LONG heigh
         goto done;
     uint32 fixed = lx_guest_load_u32(p + offset + BFH2_SIZE);
     if (fixed > size - offset - BFH2_SIZE ||
-        (fixed != BMIH_SIZE && fixed != WINDOWS_BMIH_SIZE && fixed != BMIH2_SIZE))
+        (fixed != BMIH_SIZE && (fixed < BMIH2_MIN_SIZE || fixed > BMIH2_SIZE)))
         goto done;
     BitmapLayout b;
     if (!bitmap_layout(p + offset + BFH2_SIZE, &b) ||

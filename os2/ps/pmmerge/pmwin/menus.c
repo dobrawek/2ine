@@ -37,7 +37,7 @@ enum
     MENU_POPUP_EXTRA_WIDTH = 64,
     MENU_SEPARATOR_HEIGHT = 8,
     MENU_TEXT_INSET = 12,
-    MENU_UNSELECTABLE_STYLES = MIS_SEPARATOR | MIS_STATIC | MIS_BUTTONSEPARATOR
+    MENU_UNSELECTABLE_STYLES = MIS_SEPARATOR | MIS_STATIC
 };
 
 Window *lx_pm_menu_window(HWND handle)
@@ -249,6 +249,22 @@ static void menu_layout(Window *window)
         y -= h;
         item->item.iPosition = (SHORT)i;
     }
+    if (bar && x < width)
+    {
+        /* The first menu button starts the right-aligned group on an action bar. */
+        BOOL align_right = FALSE;
+        for (size_t i = 0; i < menu->count; i++)
+        {
+            PmMenuItem *item = &menu->items[i];
+            if (item->item.afStyle & MIS_BUTTONSEPARATOR)
+                align_right = TRUE;
+            if (align_right)
+            {
+                item->rect.xLeft += width - x;
+                item->rect.xRight += width - x;
+            }
+        }
+    }
     WinReleasePS(ps);
     if (!bar && (window->w != width || window->h != height))
         WinSetWindowPos(window->hwnd, HWND_TOP, 0, 0, width, height, SWP_SIZE | SWP_NOADJUST);
@@ -267,6 +283,7 @@ static void menu_close(Window *window)
         WinShowWindow(window->hwnd, FALSE);
     menu->selected = -1;
     menu->active_parent = 0;
+    menu->opened_by_hover = FALSE;
     WinInvalidateRect(window->hwnd, NULL, FALSE);
 }
 
@@ -310,6 +327,7 @@ static void menu_select(Window *window, int index)
         if (previous)
             menu_close(previous);
     }
+    menu->opened_by_hover = FALSE;
     menu->selected = index;
     WinInvalidateRect(window->hwnd, NULL, FALSE);
 }
@@ -526,6 +544,11 @@ static void menu_paint(Window *window)
                                                                   : ordinary_foreground;
         LONG background = selected ? CLR_DARKBLUE : ordinary_background;
         WinFillRect(ps, &rect, background);
+        if ((window->style & MS_ACTIONBAR) && (item->item.afStyle & MIS_BUTTONSEPARATOR))
+        {
+            RECTL divider = {rect.xLeft, rect.yBottom, rect.xLeft + lx_pm_display_scale(1), rect.yTop};
+            WinFillRect(ps, &divider, CLR_DARKGRAY);
+        }
         if (title_menu_item(window, item) && lxRuntimeFrameStyle() == LX_FRAME_WARP4)
         {
             warp4_title_button(ps, &rect, item->item.id, selected,
@@ -622,7 +645,7 @@ static HWND parse_menu(HWND parent, HWND owner, const uint8 *bytes, size_t size,
     uint32 length = lx_guest_load_u32(bytes);
     unsigned cp = lx_guest_load_u16(bytes + MT_CODEPAGE_OFFSET),
              count = lx_guest_load_u16(bytes + MT_CMTI_OFFSET);
-    if (length < MT_HEADER_SIZE || length > size || (cp && cp != 437 && cp != 850) ||
+    if (length < MT_HEADER_SIZE || length > size || (cp && cp != 437 && cp != 850 && cp != 852) ||
         count > MENU_MAX_ITEMS)
         return 0;
     HWND handle = WinCreateWindow(parent, (PSZ)WC_MENU, NULL, depth ? 0 : WS_VISIBLE | MS_ACTIONBAR,
@@ -918,7 +941,12 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                 if ((window->style & MS_ACTIONBAR) && menu->selected == (int)i &&
                     menu->items[i].item.hwndSubMenu &&
                     WinIsWindowVisible(menu->items[i].item.hwndSubMenu))
-                    menu_finish(window);
+                {
+                    if (menu->opened_by_hover)
+                        menu->opened_by_hover = FALSE;
+                    else
+                        menu_finish(window);
+                }
                 else
                     menu_activate(window, (int)i, TRUE);
                 break;
@@ -941,7 +969,12 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
                     return 0;
                 }
                 if (menu->items[i].item.hwndSubMenu && menu_root(window)->menu->focus)
+                {
                     menu_activate(window, (int)i, TRUE);
+                    window = lx_pm_menu_window(handle);
+                    if (window && window->menu->selected == (int)i)
+                        window->menu->opened_by_hover = TRUE;
+                }
                 else if (!(window->style & MS_ACTIONBAR))
                     menu_select(window, (int)i);
                 break;
@@ -1068,7 +1101,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
         return (MRESULT)(uintptr_t)TRUE;
     }
     Window *found = NULL;
-    PmMenuItem *item = menu_find(window, p & 0xffff, p >> 16, &found);
+    PmMenuItem *item = menu_find(window, p & 0xffff, message == MM_SETITEMTEXT || (p >> 16), &found);
     if (message == MM_QUERYITEM)
     {
         if (!item)
@@ -1102,6 +1135,7 @@ MRESULT OS2API menuProcedure(HWND handle, ULONG message, MPARAM first, MPARAM se
         free(item->text);
         item->text = text;
         menu_layout(found);
+        WinInvalidateRect(found->hwnd, NULL, FALSE);
         return (MRESULT)(uintptr_t)TRUE;
     }
     if (message == MM_QUERYITEMATTR)

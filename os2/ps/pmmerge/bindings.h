@@ -534,17 +534,16 @@ static uint32 bridge32_WinStopTimer(uint8 *a)
 
 static uint32 bridge32_WinRegisterClass(uint8 *a)
 {
-    char *name = pm_string(pm_word(a, 1));
+    uint32 address = pm_word(a, 1);
+    BOOL predefined = address >= WC_FRAME && address <= PM_PREDEFINED_CLASS_LAST;
+    char *text = predefined ? NULL : pm_string(address);
+    PSZ name = predefined ? (PSZ)(uintptr_t)address : text;
     uint32 entry = pm_word(a, 2);
-    if (!name ||
-        (entry && !lx_execution_memory(GProcessState.execution, entry, 1, LX_GUEST_EXECUTE)))
-    {
-        free(name);
-        return 0;
-    }
-    uint32 result = WinRegisterClass(pm_word(a, 0), name, (PFNWP)(uintptr_t)entry, pm_word(a, 3),
-                                     pm_word(a, 4));
-    free(name);
+    uint32 result = 0;
+    if (name && (!entry || lx_execution_memory(GProcessState.execution, entry, 1, LX_GUEST_EXECUTE)))
+        result = WinRegisterClass(pm_word(a, 0), name, (PFNWP)(uintptr_t)entry, pm_word(a, 3),
+                                  pm_word(a, 4));
+    free(text);
     return result;
 }
 
@@ -1259,6 +1258,12 @@ static uint32 bridge32_WinDrawBorder(uint8 *a)
 static uint32 bridge32_WinLoadPointer(uint8 *a)
 {
     return WinLoadPointer(pm_word(a, 0), pm_word(a, 1), pm_word(a, 2));
+}
+
+static uint32 bridge32_WinStretchPointer(uint8 *a)
+{
+    return WinStretchPointer(pm_word(a, 0), (LONG)pm_word(a, 1), (LONG)pm_word(a, 2),
+                             (LONG)pm_word(a, 3), (LONG)pm_word(a, 4), pm_word(a, 5), pm_word(a, 6));
 }
 
 static uint32 bridge32_WinDrawPointer(uint8 *a)

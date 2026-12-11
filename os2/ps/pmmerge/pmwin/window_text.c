@@ -2,6 +2,7 @@
 /* Window text is owned by its window; queries exclude the terminating NUL. */
 #include "os2/include/private/pmwctlp.h"
 #include "host/clipboard.h"
+#include "emulator/abi.h"
 
 enum
 {
@@ -33,15 +34,72 @@ char *lx_pm_host_title(const char *text)
     return title;
 }
 
+enum { WPM_TEXT = 1, WNDPARAMS_WIRE_SIZE = 28 };
+
+typedef struct
+{
+    ULONG status, length;
+    PSZ text;
+    ULONG presentation_size;
+    PVOID presentation;
+    ULONG control_size;
+    PVOID control;
+} WindowParameters;
+
 BOOL WinSetWindowText(HWND handle, PSZ text)
 {
     AnchorBlock *anchor = getAnchorBlockNoHAB();
     Window *window = anchor ? getWindowFromHWND(anchor, handle) : NULL;
     if (!window || !text)
         return FALSE;
-    char *copy = strdup(text);
+    size_t length = strlen(text);
+    if (length > UINT32_MAX - WNDPARAMS_WIRE_SIZE - PM_GUEST_PAGE_SIZE)
+        return FALSE;
+    if (!isGuestProcedure(window->window_proc))
+    {
+        WindowParameters parameters = {WPM_TEXT, (ULONG)length, text, 0, NULL, 0, NULL};
+        return sendMessage(window, WM_SETWINDOWPARAMS, &parameters, 0) != 0;
+    }
+    size_t size = (WNDPARAMS_WIRE_SIZE + length + PM_GUEST_PAGE_SIZE) &
+                  ~(size_t)(PM_GUEST_PAGE_SIZE - 1);
+    LxExecution *execution = GProcessState.execution;
+    LxGuestMapping *mapping = lx_execution_map(execution, 0, size, LX_GUEST_READ | LX_GUEST_WRITE, 0);
+    if (!mapping)
+        return FALSE;
+    uint8 *wire = lx_execution_mapping_host(mapping);
+    uint32 address = lx_execution_mapping_address(mapping);
+    memset(wire, 0, WNDPARAMS_WIRE_SIZE);
+    lx_guest_store_u32(wire, WPM_TEXT);
+    lx_guest_store_u32(wire + 4, (ULONG)length);
+    lx_guest_store_u32(wire + 8, address + WNDPARAMS_WIRE_SIZE);
+    memcpy(wire + WNDPARAMS_WIRE_SIZE, text, length + 1);
+    BOOL result = sendMessage(window, WM_SETWINDOWPARAMS, (MPARAM)(uintptr_t)address, 0) != 0;
+    lx_execution_unmap(execution, mapping);
+    return result;
+}
+
+BOOL setWindowTextParameter(Window *window, MPARAM address)
+{
+    if (!address)
+        return FALSE;
+    char *copy;
+    if (TWOINE_PORTABLE_LOADER && GProcessState.execution && (uintptr_t)address <= UINT32_MAX)
+    {
+        uint8 wire[WNDPARAMS_WIRE_SIZE];
+        if (!controlRead(address, wire, sizeof wire) || lx_guest_load_u32(wire) != WPM_TEXT)
+            return FALSE;
+        copy = controlCopyText((MPARAM)(uintptr_t)lx_guest_load_u32(wire + 8));
+    }
+    else
+    {
+        const WindowParameters *params = address;
+        if (params->status != WPM_TEXT || !params->text)
+            return FALSE;
+        copy = strdup(params->text);
+    }
     if (!copy)
         return FALSE;
+    HWND handle = window->hwnd;
     free(window->text);
     window->text = copy;
     if (window->parent == &desktop_window)

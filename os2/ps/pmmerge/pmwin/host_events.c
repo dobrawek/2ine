@@ -183,11 +183,12 @@ BOOL processHostEvent(AnchorBlock *anchor, const LxHostEvent *event)
             return FALSE;
         /* The host already moved it. Reissuing the move would feed stale
            queued position events back into the native window manager. */
+        SWP previous;
+        WinQueryWindowPos(win->hwnd, &previous);
         win->x = event->x;
         win->y = y;
         notifyVisibleRegions(anchor, win);
-        SWP position = {SWP_MOVE, win->h, win->w, y, win->x, HWND_TOP, win->hwnd, 0, 0};
-        sendWindowPos(win, WM_WINDOWPOSCHANGED, &position);
+        sendChangedPosition(win, &previous, SWP_MOVE, 0);
         return TRUE;
     }
     if (event->type == LX_HOST_EVENT_RESIZED)
@@ -203,7 +204,7 @@ BOOL processHostEvent(AnchorBlock *anchor, const LxHostEvent *event)
         /* The host sizes a window from its top left corner, PM from its bottom
            left: the top edge stays where it is. */
         return WinSetWindowPos(win->hwnd, HWND_TOP, win->x, win->y + win->h - event->height,
-                               event->width, event->height, SWP_SIZE | SWP_MOVE | SWP_NOADJUST);
+                               event->width, event->height, SWP_SIZE | SWP_MOVE);
     }
     if (event->type != LX_HOST_EVENT_MOTION && event->type != LX_HOST_EVENT_BUTTON_DOWN &&
         event->type != LX_HOST_EVENT_BUTTON_UP)

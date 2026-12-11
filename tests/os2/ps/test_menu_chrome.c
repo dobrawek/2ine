@@ -137,6 +137,18 @@ int main(void)
     WinSendMsg(popup, WM_BUTTON1DOWN, point(close->rect.xLeft + 2, close->rect.yBottom + 2), 0);
     dispatch_pending(anchor);
     CHECK(!WinIsWindowVisible(popup) && !action->menu->focus && closed_client == client);
+    item = (MENUITEM){MIT_END, MIS_TEXT | MIS_SUBMENU | MIS_BUTTONSEPARATOR, 0, 43, popup, 0};
+    CHECK((intptr_t)WinSendMsg(merged, MM_INSERTITEM, &item, "~Help") != MIT_ERROR);
+    WinSendMsg(merged, WM_PAINT, 0, 0);
+    RECTL help = action->menu->items[2].rect;
+    CHECK(help.xRight == action->w && help.xLeft > action->menu->items[1].rect.xRight);
+    CHECK(WinSetFocus(HWND_DESKTOP, parent));
+    WinSendMsg(merged, WM_BUTTON1DOWN, point(5, 5), 0);
+    WinSendMsg(merged, WM_MOUSEMOVE, point(help.xLeft + 2, 5), 0);
+    CHECK(WinIsWindowVisible(popup) && action->menu->selected == 2);
+    WinSendMsg(merged, WM_BUTTON1DOWN, point(help.xLeft + 2, 5), 0);
+    CHECK(WinIsWindowVisible(popup));
+    WinSendMsg(popup, MM_ENDMENUMODE, 0, 0);
     HWND generic =
         WinCreateWindow(parent, (PSZ)WC_MENU, NULL, MS_ACTIONBAR | MS_TITLEBUTTON | WS_VISIBLE, 0,
                         0, 280, 24, parent, HWND_TOP, 0x9001, NULL, NULL);

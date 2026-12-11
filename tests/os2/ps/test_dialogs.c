@@ -1,6 +1,7 @@
 /* Public domain. No rights reserved. Wholly AI-authored. */
 /* Packed resources, callback dismissal, nested ownership and modal queue unwinding. */
 #include "os2/include/pmwin.h"
+#include "os2/include/bsedos.h"
 #include "os2/include/pmerr.h"
 #include "os2/include/private/pmwinp.h"
 #include "os2/include/private/pmwctlp.h"
@@ -34,6 +35,9 @@ enum
 };
 
 static uint8_t bytes[256];
+/* A one-pixel, 24-bit OS/2 bitmap with a padded scan line. */
+static uint8_t test_bitmap[30] = {'B', 'M', 30, [10] = 26, [14] = 12, [18] = 1,
+                                  [20] = 1, [22] = 1, [24] = 24, [26] = 255};
 static HWND owner;
 static unsigned mode, initialized, destroyed, released;
 static unsigned pointer_commands;
@@ -255,6 +259,11 @@ static MRESULT OS2API procedure(HWND window, ULONG message, MPARAM first, MPARAM
 static uint32_t query(uint32_t module, uint32_t type, uint32_t name, uint32_t *size)
 {
     (void)module;
+    if (type == RT_BITMAP && name == 1)
+    {
+        *size = sizeof test_bitmap;
+        return 0;
+    }
     if (type != RESOURCE_TYPE_DIALOG || name != TEMPLATE_DIALOG_ID)
         return ERROR_INVALID_PARAMETER;
     *size = sizeof bytes;
@@ -266,12 +275,14 @@ static uint32_t get(uint32_t module, uint32_t type, uint32_t name, void **data)
     uint32_t size;
     if (query(module, type, name, &size))
         return ERROR_INVALID_PARAMETER;
-    *data = bytes;
+    *data = type == RT_BITMAP ? test_bitmap : bytes;
     return 0;
 }
 
 static uint32_t release_resource(void *data)
 {
+    if (data == test_bitmap)
+        return 0;
     CHECK(data == bytes);
     released++;
     return 0;
@@ -329,6 +340,19 @@ int main(void)
           WinDestroyWindow(cycle_other));
     CHECK(WinDlgBox(HWND_DESKTOP, 0, procedure, 0, 999, NULL) == 0xffff);
     DLGTITEM *items = (void *)(bytes + TEMPLATE_ITEMS_OFFSET);
+    /* An image resource may be named by a literal "#id" in a dialog template. */
+    items[3].flStyle = SS_BITMAP | SS_AUTOSIZE;
+    items[3].offText = 212;
+    items[3].cchText = 2;
+    memcpy(bytes + 212, "#1", 3);
+    HWND image_dialog = WinCreateDlg(HWND_DESKTOP, 0, WinDefDlgProc, (void *)bytes, NULL);
+    CHECK(image_dialog);
+    HWND image_control = WinWindowFromID(image_dialog, TEXT_ID);
+    SWP bitmap_size;
+    CHECK(WinSendMsg(image_control, SM_QUERYHANDLE, 0, 0));
+    CHECK(WinQueryWindowPos(image_control, &bitmap_size) && bitmap_size.cx == 1 && bitmap_size.cy == 1);
+    CHECK(WinDestroyWindow(image_dialog));
+    make_template();
     items[1].offText = 255;
     CHECK(!WinCreateDlg(HWND_DESKTOP, 0, procedure, (void *)bytes, NULL));
     CHECK((WinGetLastError(anchor) & 0xffff) == PMERR_INVALID_RESOURCE_FORMAT);

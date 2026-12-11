@@ -158,7 +158,8 @@ void syncHostOwner(Window *window)
     while (owner && owner != &desktop_window && owner->parent != &desktop_window)
         owner = owner->parent;
     LxHostWindow *host =
-        owner && owner != &desktop_window && owner != window ? owner->heavy.window : NULL;
+        owner && owner != &desktop_window && owner != window && (owner->style & WS_VISIBLE)
+            ? owner->heavy.window : NULL;
     lx_host_window_set_owner(window->heavy.window, host);
 }
 

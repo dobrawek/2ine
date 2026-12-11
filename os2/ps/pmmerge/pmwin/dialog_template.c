@@ -88,14 +88,26 @@ static BOOL parameters_valid(const DialogTemplate *t, unsigned offset)
     return TRUE;
 }
 
-static BOOL image_ordinal(const DialogTemplate *t, const uint8 *item)
+/* Both packed ordinals and decimal "#id" strings name module resources.
+   create_item expands packed ordinals to the string form before this call. */
+static BOOL image_ordinal(const uint8 *item, const char *text, ULONG *ordinal)
 {
-    unsigned offset = ITEM_WORD(item, offText);
     unsigned kind = lx_guest_load_u32(item + offsetof(DLGTITEM, flStyle)) & STATIC_KIND_MASK;
-    return !ITEM_WORD(item, cchClassName) && ITEM_WORD(item, offClassName) == PM_CLASS_STATIC &&
-           (kind == SS_ICON || kind == SS_BITMAP || kind == SS_SYSICON) &&
-           ITEM_WORD(item, cchText) == ORDINAL_TEXT_SIZE && offset <= t->size &&
-           t->size - offset >= ORDINAL_TEXT_SIZE && t->bytes[offset] == ORDINAL_TEXT_MARKER;
+    if (ITEM_WORD(item, cchClassName) || ITEM_WORD(item, offClassName) != PM_CLASS_STATIC ||
+        (kind != SS_ICON && kind != SS_BITMAP && kind != SS_SYSICON) ||
+        text[0] != '#' || !text[1])
+        return FALSE;
+    ULONG id = 0;
+    for (const char *p = text + 1; *p; p++)
+    {
+        if (*p < '0' || *p > '9')
+            return FALSE;
+        id = id * 10 + (ULONG)(*p - '0');
+        if (id > UINT16_MAX)
+            return FALSE;
+    }
+    *ordinal = id;
+    return TRUE;
 }
 
 static BOOL validate_tree(DialogTemplate *t, unsigned depth)
@@ -198,8 +210,8 @@ static HWND create_item(DialogTemplate *t, HWND parent, HWND owner, HWND root)
     if (!handle)
         return 0;
     t->windows[index] = handle;
-    if (image_ordinal(t, item) &&
-        !controlResourcePointer(handle, t->module, word(t->bytes + text_offset, 1)))
+    ULONG ordinal;
+    if (image_ordinal(item, text, &ordinal) && !controlResourcePointer(handle, t->module, ordinal))
         goto failed;
     AnchorBlock *anchor = getAnchorBlockNoHAB();
     Window *window = getWindowFromHWND(anchor, handle);
@@ -247,7 +259,7 @@ HWND createDialog(HWND parent, HWND owner, PFNWP procedure, const uint8 *data, s
     if (t.size > size || t.size < TEMPLATE_HEADER || items < TEMPLATE_HEADER || items > t.size ||
         TEMPLATE_WORD(data, type) ||
         (TEMPLATE_WORD(data, codepage) != 437 && TEMPLATE_WORD(data, codepage) != 850 &&
-         TEMPLATE_WORD(data, codepage) != 0) ||
+         TEMPLATE_WORD(data, codepage) != 852 && TEMPLATE_WORD(data, codepage) != 0) ||
         TEMPLATE_WORD(data, coffPresParams))
         SET_WIN_ERROR_AND_RETURN(anchor, PMERR_INVALID_RESOURCE_FORMAT, 0);
     t.count = (t.size - items) / TEMPLATE_ITEM;

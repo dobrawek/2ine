@@ -64,7 +64,7 @@ ULONG WinCreateAccelTable(HAB hab, PVOID data)
         return 0;
     const uint8 *p = data;
     unsigned count = lx_guest_load_u16(p), cp = lx_guest_load_u16(p + ACCELTABLE_CODEPAGE_OFFSET);
-    if (cp && cp != 437 && cp != 850)
+    if (cp && cp != 437 && cp != 850 && cp != 852)
         return 0;
     size_t size = ACCELTABLE_HEADER_SIZE + (size_t)count * ACCEL_SIZE;
     for (unsigned i = 0; i < count; i++)
